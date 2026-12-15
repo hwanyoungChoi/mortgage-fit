@@ -404,3 +404,7 @@
 {"ts":"2026-12-15T04:48:22.623Z","type":"status","status":"진행 중"}
 {"ts":"2026-12-15T04:48:22.623Z","type":"decision","file":"decisions/042-interior-import-body-limit.md"}
 {"ts":"2026-12-15T04:51:57.779Z","type":"hook","hook":"lint-on-edit","decision":"block","file":"src/test/interiorWorstPlanFixture.ts"}
+{"ts":"2026-12-15T05:00:22.493Z","type":"task","task":1,"from":"progress","to":"review","owner":"qa"}
+{"ts":"2026-12-15T05:00:22.493Z","type":"task","task":2,"from":"todo","to":"progress","owner":"fe"}
+{"ts":"2026-12-15T05:05:44.257Z","type":"task","task":2,"from":"progress","to":"review","owner":"qa"}
+{"ts":"2026-12-15T05:05:44.257Z","type":"task","task":3,"from":"todo","to":"progress","owner":"qa"}
