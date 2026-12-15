@@ -408,3 +408,8 @@
 {"ts":"2026-12-15T05:00:22.493Z","type":"task","task":2,"from":"todo","to":"progress","owner":"fe"}
 {"ts":"2026-12-15T05:05:44.257Z","type":"task","task":2,"from":"progress","to":"review","owner":"qa"}
 {"ts":"2026-12-15T05:05:44.257Z","type":"task","task":3,"from":"todo","to":"progress","owner":"qa"}
+{"ts":"2026-12-15T05:10:36.480Z","type":"hook","hook":"guard-bash","decision":"deny","command":"S=/Users/hwanyoungchoi/.claude/plugins/cache/conychoi-plugins/cony/0.25.0/skills/team && git add src server 2>/dev/null; git commit -q -m \"test: 항목 200개 계획 수정과 로그아웃 상한 안내 테스트 추가\" && echo \"- 2026-12-15"}
+{"ts":"2026-12-15T05:10:41.776Z","type":"task","task":1,"from":"review","to":"done","owner":null}
+{"ts":"2026-12-15T05:10:41.776Z","type":"task","task":2,"from":"review","to":"done","owner":null}
+{"ts":"2026-12-15T05:10:41.776Z","type":"task","task":3,"from":"progress","to":"review","owner":"qa"}
+{"ts":"2026-12-15T05:10:41.814Z","type":"task","task":3,"from":"review","to":"done","owner":null}

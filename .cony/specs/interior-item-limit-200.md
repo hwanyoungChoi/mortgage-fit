@@ -138,16 +138,16 @@
 
 ## 태스크
 
-- [ ] 1. **상한 200 + 한도 재계산(엔드투엔드 최소 버전)** (담당: be)
+- [x] 1. **상한 200 + 한도 재계산(엔드투엔드 최소 버전)** (담당: be)
   - [ ] 1-1. `interiorPlan.ts`: `INTERIOR_ITEM_MAX_COUNT = 200`, 공용 상수 `INTERIOR_PLAN_IMPORT_MAX_BYTES = 1800 * 1024`, `MAX_WON` 주석. 상수만으로 로컬·서버·화면 상한이 200이 된다(`canAddLine`·`addItem`·서버 POST·import 검증이 모두 상수를 씀).
   - [ ] 1-2. `handleInteriorPlans.ts`: `PLAN_PATCH_MAX_BYTES` 256KB와 주석 계산(1,000개), `IMPORT_MAX_BYTES`와 `useInteriorPlanImport.ts`의 `IMPORT_MAX_BODY_BYTES`를 공용 상수로 교체. 주석의 "100개"·"500개" 갱신(`handleInteriorPlans.ts:339`, `parseInteriorPlanRequests.ts:151`, `types/interiorPlan.ts:147`, `interiorPlanStore.ts:18`, `useInteriorPlanSource.ts:78`, `useInteriorPlanImport.ts:25`). 로컬 저장 `setItem` 실패 처리가 화면과 저장소를 어긋나게 하지 않는지 코드로 확인.
   - [ ] 1-3. 경계 테스트 갱신·추가: 서버 d1(항목 199/200, 201+, import 200/201, PATCH 최악 key 1,000개·1,001개·256KB+1, 한글 최악 200개 import 1회와 처리 시간 실측 기록, 한도 ±1바이트 한글·JSON 공백 패딩), `validateInteriorPlan.test`(1,000), `interiorPlanStorage.test`(199/200/201+, 200개 왕복), `interiorLineOrder.test`(줄 1,000개), 금액 합계 200개(`interiorPlanRows`·`interiorWonDisplay`·`buildInteriorPlanTable`·`MortgageHome.table` 각 한 줄), `useInteriorPlanImport.test`(공용 한도 ±1바이트, 한글 최악 200개 픽스처가 1.5MB 이상임을 assert, 서버·클라이언트 한도가 같은 상수임, 서로게이트 1건 `tooLarge`). 테스트 이름의 숫자는 상수에서 만든다.
   - [ ] 1-4. 스펙 `interior-planner.md` "크기 상한 계산"에 이 스펙의 표를 가리키는 개정 한 줄(리드가 ADR-034에 개정 한 줄).
-- [ ] 2. **상한 안내** (담당: fe)
+- [x] 2. **상한 안내** (담당: fe)
   - [ ] 2-1. `planWriteFailure.ts` `ITEM_LIMIT_MESSAGE`를 U1 문구로.
   - [ ] 2-2. `PlanLines`·`LineGroup`: `disabled` → `aria-disabled` + `[aria-disabled="true"]` 흐린 모양(호버·active 끔), `onClick`에서 상한이면 시트 대신 힌트(Enter/Space 동일), 버튼 옆 `role="status"` 영역은 항상 렌더·내용만 교체·자동 사라짐 없음·`limitHint && !canAddLine` 파생 렌더, 맨 위 문구에 `id`(role 없음)를 주고 두 버튼에 `aria-describedby`(옆 문구에는 연결 안 함). 상태는 `PlanLines` 안(`"fab" | 공종 | null`).
   - [ ] 2-3. `MortgageHome.lines.test`의 AC-2(e) 블록을 199/200과 AC-6 동작(role 하나·description·Enter/Space·삭제 후 복귀)으로 갱신, AC-7 시트 테스트 문구 갱신.
-- [ ] 3. **검증** (담당: qa, 1·2 뒤 한 번)
+- [x] 3. **검증** (담당: qa, 1·2 뒤 한 번)
   - AC-1~8. `[위험]` AC-1~5 중 AC-1·2·3을 촘촘히(경계·원문 불변·서버 행 수), AC-4·5는 가볍게. AC-6의 화면 겹침은 자동으로 못 보므로 "사람 확인 필요" 항목으로 넘기고 확인 못 하면 "확인 못 함"으로 기록한다.
 
 요구사항 매핑: "상한 100 → 200" → AC-1(태스크 1), "따라 바뀌어야 하는 한도 재계산" → 크기 표·AC-2·3·4·5(태스크 1), "말없이 비활성 → 이유를 알리는 문구" → 화면 "상한 안내"·AC-6·7(태스크 2), 기존 동작·흔적 → AC-8(태스크 1·2·3).
