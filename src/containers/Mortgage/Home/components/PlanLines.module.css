@@ -34,14 +34,41 @@
   box-shadow: var(--shadow-floating);
 }
 
-.addFab:disabled {
+/* 상한: 흐리지만 누를 수 있다(누르면 위에 상한 문구). 눌림 효과는 전역 규칙이 aria-disabled를 뺀다 */
+.addFab[aria-disabled="true"] {
   background: var(--color-raised);
   color: var(--color-text-muted);
   box-shadow: none;
 }
 
+/*
+ * 상한에서 [+]를 눌렀을 때 그 바로 위에 뜨는 문구. [+]와 오른쪽 끝을 맞추고, 아랫선은 [+] 윗선 + 8px이라
+ * [+]·알약·safe-area(아래 여백 식이 [+]와 같다)를 가리지 않는다. 폭은 탭 줄(양옆 24px, 최대 --bottom-tab-row-max)
+ * 안이라 좁은 화면(390px)에서는 여러 줄로 감긴다. 비어 있으면 상자가 없다(영역은 낭독을 위해 늘 있다).
+ * 글자만 보이는 문구라 아래 본문 누르기를 막지 않는다.
+ */
+.fabLimitHint {
+  position: fixed;
+  right: max(24px, calc((100vw - var(--bottom-tab-row-max)) / 2));
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) + var(--bottom-tab-pill-height) + 8px);
+  z-index: 6;
+  max-width: min(calc(100vw - 48px), var(--bottom-tab-row-max));
+  pointer-events: none;
+}
+
+.fabLimitHint:not(:empty) {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-warning-text);
+  font-size: var(--fs-small);
+  line-height: 1.5;
+  box-shadow: var(--shadow-floating);
+}
+
 @media print {
-  .addFab {
+  .addFab,
+  .fabLimitHint {
     display: none;
   }
 }
@@ -503,8 +530,16 @@
   text-align: left;
 }
 
-.groupAddButton:disabled {
-  color: var(--color-text-muted);
+/* 상한: 흐리지만 누를 수 있다(누르면 아래에 상한 문구) */
+.groupAddButton[aria-disabled="true"] {
+  opacity: 0.6;
+}
+
+/* 상한에서 묶음 끝 [+ 줄 추가]를 눌렀을 때 그 바로 아래 문구. 비어 있으면 자리를 차지하지 않는다 */
+.groupLimitHint:not(:empty) {
+  padding: 0 var(--card-padding) var(--space-3);
+  color: var(--color-warning-text);
+  font-size: var(--fs-small);
 }
 
 .screenReaderOnly {

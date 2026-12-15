@@ -8,6 +8,7 @@ import GroupTitle from "./GroupTitle";
 import LineRow from "./LineRow";
 import styles from "./PlanLines.module.css";
 import { groupDragIdOf, type LineDragKind } from "../lineDrag";
+import { ITEM_LIMIT_MESSAGE } from "../planWriteFailure";
 
 import type { LineCheck } from "../hooks/useLineConfirmToggle";
 import type { InteriorPlanRow, InteriorPlanRowGroup } from "@/lib/utils/interiorPlanRows";
@@ -25,7 +26,12 @@ type LineGroupProps = {
   onCollapseToggle: () => void;
   /** 확정을 저장하는 중인 항목 id */
   savingItemIds: ReadonlySet<string>;
+  /** 항목 수 상한 안이다. 아니면 [+ 줄 추가]는 흐리게(`aria-disabled`) 두고 누르면 `onLineAdd`가 시트 대신 안내한다 */
   canAddLine: boolean;
+  /** 목록 맨 위 상한 문구의 id(상한일 때 버튼의 설명) */
+  limitNoteId: string;
+  /** 상한에서 이 묶음의 [+ 줄 추가]를 눌러 바로 아래에 상한 문구를 보인다 */
+  isLimitHintShown: boolean;
   onLineAdd: (trade: string, button: HTMLButtonElement) => void;
   onLineOpen: (row: InteriorPlanRow, button: HTMLButtonElement) => void;
   onCheckChange: (row: InteriorPlanRow, check: LineCheck, isChecked: boolean) => void;
@@ -38,7 +44,8 @@ const GROUP_ROLE_DESCRIPTION = "순서를 바꿀 수 있는 묶음";
 const EMPTY_TRADE_LABEL = "구분 없음";
 
 /**
- * 구분 묶음 하나: 제목(확정 합계, 오른쪽 끝 접기 화살표) → 줄들(이 묶음만의 `SortableContext`) → [+ {구분}에 줄 추가].
+ * 구분 묶음 하나: 제목(확정 합계, 오른쪽 끝 접기 화살표) → 줄들(이 묶음만의 `SortableContext`) → [+ {구분}에 줄 추가]
+ * (→ 상한에서 눌렀으면 그 아래 상한 문구).
  * 접기·펴기는 제목 줄 오른쪽 끝 화살표 버튼 하나로만 한다(펼침 ∧, 접힘 ∨ — 매물 간단히 보기와 같은 방향). 접으면 줄과
  * [+ 줄 추가]를 그리지 않고 감싸는 요소만 `hidden`으로 남긴다(`aria-controls`가 가리키는 id 유지).
  * 화살표 버튼은 끌기 손잡이 밖이라 누르거나 스페이스를 쳐도 묶음이 들리지 않는다.
@@ -55,6 +62,8 @@ function LineGroup({
   onCollapseToggle,
   savingItemIds,
   canAddLine,
+  limitNoteId,
+  isLimitHintShown,
   onLineAdd,
   onLineOpen,
   onCheckChange,
@@ -141,12 +150,19 @@ function LineGroup({
               type="button"
               className={styles.groupAddButton}
               aria-haspopup="dialog"
-              disabled={!canAddLine}
+              aria-disabled={canAddLine ? undefined : true}
+              aria-describedby={canAddLine ? undefined : limitNoteId}
               onClick={(event) => onLineAdd(group.trade, event.currentTarget)}
             >
               <span aria-hidden="true">+ </span>
               {group.trade}에 줄 추가
             </button>
+            {/* 낭독되려면 문구가 뜨기 전에 영역이 있어야 해서 상한인 동안 늘 그리고 내용만 바꾼다 */}
+            {!canAddLine && (
+              <p role="status" className={styles.groupLimitHint}>
+                {isLimitHintShown && ITEM_LIMIT_MESSAGE}
+              </p>
+            )}
           </>
         )}
       </div>

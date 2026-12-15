@@ -32,7 +32,8 @@ export const CONFIRM_CONFLICT_MESSAGE = "방금 다른 곳에서 바뀌었습니
 export const OTHER_CONFIRM_RELEASED_MESSAGE = "같은 항목의 다른 견적 확정이 풀렸습니다";
 
 export const PLAN_LIMIT_MESSAGE = `계획은 ${INTERIOR_PLAN_MAX_COUNT}개까지 만들 수 있습니다`;
-export const ITEM_LIMIT_MESSAGE = `항목은 계획마다 ${INTERIOR_ITEM_MAX_COUNT}개까지 적을 수 있습니다`;
+/** 줄 추가 상한(항목 수). 화면의 버튼이 모두 "줄 추가"라 "줄"이라 부른다(상한은 항목 수, 스펙 interior-item-limit-200 A2) */
+export const ITEM_LIMIT_MESSAGE = `한 계획에는 줄을 ${INTERIOR_ITEM_MAX_COUNT}개까지 추가할 수 있습니다. 쓰지 않는 줄을 지우면 다시 추가할 수 있습니다`;
 
 /** 줄 순서 저장 실패 문구의 앞머리(저장 목록 순서 실패와 같은 말) */
 const LINE_ORDER_FAILURE = "순서를 저장하지 못해 원래 순서로 되돌렸습니다";

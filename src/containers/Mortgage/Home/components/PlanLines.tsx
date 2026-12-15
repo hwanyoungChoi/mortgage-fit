@@ -12,7 +12,7 @@ import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable"
 import ChevronsDownUp from "lucide-react/icons/chevrons-down-up";
 import ChevronsUpDown from "lucide-react/icons/chevrons-up-down";
 import Plus from "lucide-react/icons/plus";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { useLongPressSensors } from "@/hooks/useLongPressSensors";
 import { SCREEN_READER_INSTRUCTIONS } from "@/lib/constants/dragReorder";
@@ -41,7 +41,7 @@ type PlanLinesProps = {
   groups: InteriorPlanRowGroup[];
   /** 이 기기에 기억하는 접힌 묶음(계획별) */
   groupCollapseStore: InteriorGroupCollapseStore;
-  /** 항목 수 상한(100개, 줄 수가 아님) 안이다 */
+  /** 항목 수 상한(`INTERIOR_ITEM_MAX_COUNT`, 줄 수가 아님) 안이다 */
   canAddLine: boolean;
   /** 줄을 들 수 있다(앞선 순서 저장이 끝났다) */
   canReorder: boolean;
@@ -58,6 +58,9 @@ type PlanLinesProps = {
   /** 끌어 놓은 뒤의 줄 순서 전체를 저장한다. 부르는 즉시 놓은 순서로 보여야 한다(저장 중 순서) */
   onReorder: (lineOrder: string[]) => Promise<InteriorPlanSourceWriteResult>;
 };
+
+/** 상한에서 누른 추가 버튼. `trade`가 null이면 떠 있는 [+], 아니면 그 묶음 끝 [+ {구분}에 줄 추가] */
+type LimitHint = { trade: string | null };
 
 const EMPTY_MESSAGE = "아직 줄이 없습니다. 오른쪽 아래 [+]를 눌러 공정별 업체 견적을 적어 보세요";
 
@@ -89,6 +92,8 @@ function findGroup(groups: readonly InteriorPlanRowGroup[], id: UniqueIdentifier
  * 목록 보기: (상한이면 안내) → 안내 한 줄(확정 저장 결과·순서 저장 실패) → 공정(구분)별 묶음 + 떠 있는 [+](줄 추가).
  * [+]는 하단 탭 알약 오른쪽 옆에 고정이라 줄 수·스크롤과 상관없이 같은 자리다. 목록 보기에만 있다.
  * 시트가 열리면 이 화면과 함께 inert다.
+ * 상한이면 추가 버튼은 흐리지만 누를 수 있고(`aria-disabled`), 누르면 시트 대신 그 버튼 옆에 상한 문구가 뜬다(한 번에 하나,
+ * 저절로 사라지지 않음). 줄이 지워져 상한 아래가 되면 옆 문구는 따로 지우지 않아도 그리지 않는다(파생 값).
  * 줄 DOM은 key `item.id:quote.id`로 유지돼 저장·폴링 뒤에도 다시 마운트되지 않는다(스크롤 위치 유지).
  * 묶음 제목 줄 오른쪽 끝 화살표로 그 묶음을 접고 편다(이 기기에 계획별로 기억). 묶음이 2개 이상이면 목록 위 오른쪽
  * [모두 접기]로 한꺼번에 접고, 모두 접혀 있으면 같은 자리가 [모두 펴기]다.
@@ -107,6 +112,8 @@ function PlanLines({
   onReorder,
 }: PlanLinesProps) {
   const [notice, setNotice] = useState<LineNotice | null>(null);
+  const [limitHint, setLimitHint] = useState<LimitHint | null>(null);
+  const limitNoteId = useId();
   const { savingItemIds, toggle } = useLineConfirmToggle(onLineCheckWrite, setNotice);
   const [draggedGroups, setDraggedGroups] = useState<InteriorPlanRowGroup[] | null>(null);
   const [activeKey, setActiveKey] = useState<UniqueIdentifier | null>(null);
@@ -202,6 +209,17 @@ function PlanLines({
     onDragCancel: (event) => announcementsOf(event.active).onDragCancel(event),
   };
 
+  const shownLimitHint = canAddLine ? null : limitHint;
+  /** 두 추가 버튼이 함께 쓴다. 상한이면 시트를 열지 않고 누른 버튼 옆에 문구를 띄운다 */
+  const handleLineAdd = (trade: string | null, button: HTMLButtonElement) => {
+    if (!canAddLine) {
+      setLimitHint({ trade });
+      return;
+    }
+    setLimitHint(null);
+    onLineAdd(trade, button);
+  };
+
   const reorder = async (lineOrder: string[]) => {
     const result = await onReorder(lineOrder);
     // 성공하면 앞선 실패 안내를 지운다. 실패하면 저장 중 순서가 풀려 원래 순서로 돌아와 있다
@@ -248,7 +266,11 @@ function PlanLines({
 
   return (
     <div className={styles.lines}>
-      {!canAddLine && <p className={styles.limitNote}>{ITEM_LIMIT_MESSAGE}</p>}
+      {!canAddLine && (
+        <p id={limitNoteId} className={styles.limitNote}>
+          {ITEM_LIMIT_MESSAGE}
+        </p>
+      )}
       {notice !== null && (
         <p
           className={notice.kind === "error" ? styles.errorNotice : styles.infoNotice}
@@ -300,7 +322,9 @@ function PlanLines({
                   onCollapseToggle={() => toggleCollapse(group.trade)}
                   savingItemIds={savingItemIds}
                   canAddLine={canAddLine}
-                  onLineAdd={onLineAdd}
+                  limitNoteId={limitNoteId}
+                  isLimitHintShown={shownLimitHint?.trade === group.trade}
+                  onLineAdd={handleLineAdd}
                   onLineOpen={onLineOpen}
                   onCheckChange={(row, check, isChecked) => void toggle(row, check, isChecked)}
                 />
@@ -343,11 +367,18 @@ function PlanLines({
         aria-label="줄 추가"
         aria-haspopup="dialog"
         data-tab-accessory
-        disabled={!canAddLine}
-        onClick={(event) => onLineAdd(null, event.currentTarget)}
+        aria-disabled={canAddLine ? undefined : true}
+        aria-describedby={canAddLine ? undefined : limitNoteId}
+        onClick={(event) => handleLineAdd(null, event.currentTarget)}
       >
         <Plus size={26} aria-hidden="true" />
       </button>
+      {/* 낭독되려면 문구가 뜨기 전에 영역이 있어야 해서 상한인 동안 늘 그리고 내용만 바꾼다 */}
+      {!canAddLine && (
+        <p role="status" className={styles.fabLimitHint}>
+          {shownLimitHint?.trade === null && ITEM_LIMIT_MESSAGE}
+        </p>
+      )}
     </div>
   );
 }
