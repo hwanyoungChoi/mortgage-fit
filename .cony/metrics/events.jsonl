@@ -398,3 +398,8 @@
 {"ts":"2026-11-12T09:50:55.405Z","type":"task","task":3,"from":"todo","to":"progress","owner":"qa"}
 {"ts":"2026-11-12T09:50:55.429Z","type":"task","task":3,"from":"progress","to":"review","owner":"qa"}
 {"ts":"2026-11-12T09:50:55.464Z","type":"task","task":3,"from":"review","to":"done","owner":null}
+{"ts":"2026-11-12T09:54:13.074Z","type":"ship","pr":84,"result":"merged"}
+{"ts":"2026-11-12T09:54:29.673Z","type":"status","status":"사용자 대기"}
+{"ts":"2026-12-15T04:48:22.622Z","type":"task","task":1,"from":"todo","to":"progress","owner":"be"}
+{"ts":"2026-12-15T04:48:22.623Z","type":"status","status":"진행 중"}
+{"ts":"2026-12-15T04:48:22.623Z","type":"decision","file":"decisions/042-interior-import-body-limit.md"}
