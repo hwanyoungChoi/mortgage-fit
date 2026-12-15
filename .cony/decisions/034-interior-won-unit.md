@@ -9,6 +9,7 @@
   1. **배포 순서(be R1)**: 새 키 읽기·보존을 **1단계에 넣은 뒤** 1단계를 배포한다. 원 입력은 ADR-033 2단계(같은 게이트) 화면에서 연다.
   2. **읽기 한 곳(be 조건 2, fe 1·2, qa Q3)**: 옛 키(`amount`·`budget`·항목 `budget`)는 `interiorPlanRows` 계층의 `quoteWonOf`·`planBudgetWonOf`(+ 항목 예산 원 변환)에서만 읽는다. 소비처는 원만 본다. 합계 필드 이름에 `Won`(`plannedTotalWon` 등). `toWon`·`formatWon` 중복은 하나로. `rg "\.(amount|budget)\b" src` 허용 목록을 PR에 첨부. 파서는 저장 형태를 바꾸지 않는다(`amount`를 `amountWon`으로 정규화하지 않음, `toStrictEqual`로 확인).
   3. **검증(qa Q2)**: `amountWon` 0~`MAX_WON`(= 9,999,999,999,999, 13자리) 안전 정수, `budgetWon` 1~`MAX_WON`. 한 견적·한 플랜에 옛 키와 새 키가 함께 있으면 거부. `amount`·`budget` 규칙은 현행 그대로이고 8e30cdd의 `amount: 0` 허용은 유지(qa Q1 b, `quoteWonOf`가 두 0을 같게 읽음 — truthy 판정 금지).
+     - 개정(ADR-042, 2026-12-15): 항목 상한 200에서도 합계 최악 200 × `MAX_WON` = 1,999,999,999,999,800원으로 안전 정수 안이다(`MAX_WON` 그대로).
   4. **쓰기 규칙 두 곳(be 조건 3, qa Q6·Q8)**: 견적은 `editedQuote`(1단계 `amount` 쓰고 `amountWon` 제거, 2단계 반대, 비우면 둘 다 없음), 총 예산은 공용 순수 함수 `budgetMergePatch`(한 키를 쓰면 다른 키 `null`, `{budget:n, budgetWon:null}`·`{budgetWon:n, budget:null}` 허용, 두 키 모두 숫자는 400)를 서버 `parsePlanPatchRequest`와 로컬 `applyPlanPatch`가 같이 쓴다. 서버 알려진 키 목록에 `budgetWon` 추가. 모든 쓰기 경로(POST·PUT·import·PATCH·로컬)가 두 키를 동시에 만들 수 없다는 테스트. D1에서 `SELECT data`로 지운 키가 아예 없음을 확인.
   5. **설정 시트(fe 4)**: `PlanSettingsSheet`는 바뀐 칸만 보낸다(이름만 고치면 예산 키를 보내지 않음).
   6. **1단계 시트 채우기(be, fe 5, qa Q9)**: 원 단위 값이 10,000으로 나누어떨어지고 0보다 크면 만원으로 채우고, 아니면(1,234,500·0 등) 빈칸으로 열며 "원 단위로 저장된 금액이라 이 화면에서는 만원으로 다시 입력해야 해요" 같은 안내 한 줄. 이 안내는 2단계에서 삭제.

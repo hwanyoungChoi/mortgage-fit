@@ -5,6 +5,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { meQueryKey } from "@/hooks/useMe";
 import {
+  INTERIOR_ITEM_MAX_COUNT,
+  INTERIOR_LINE_ORDER_MAX_COUNT,
+  INTERIOR_PLAN_IMPORT_MAX_BYTES,
+} from "@/lib/constants/interiorPlan";
+import {
   createInteriorPlanImportStore,
   INTERIOR_PLAN_IMPORTS_STORAGE_KEY,
 } from "@/lib/utils/interiorPlanImportStorage";
@@ -14,16 +19,15 @@ import {
 } from "@/lib/utils/interiorPlanStorage";
 import { errorResponse, createFakePlanApi } from "@/test/fakePlanApi";
 import { makePlanP, toStoredPlans } from "@/test/interiorPlanFixture";
+import { makeWorstPlan } from "@/test/interiorWorstPlanFixture";
 import { createMemoryStorage } from "@/test/memoryStorage";
 
 import { isInteriorPlanImportSettled, useInteriorPlanImport } from "./useInteriorPlanImport";
 
-import type { InteriorItem, InteriorPlanWithItems } from "@/lib/types/interiorPlan";
+import type { InteriorPlanWithItems } from "@/lib/types/interiorPlan";
 
 const USER_ID = "user-b";
 const IMPORT_PATH = "/api/interior-plans/import";
-/** 서버 본문 한도(`server/interiorPlans/handleInteriorPlans.ts` IMPORT_MAX_BYTES, 넘으면 413) */
-const MAX_BODY_BYTES = 1024 * 1024;
 
 /** 로컬 매물과 연결된 계획(listingId 유지 확인용) */
 const planOne = () =>
@@ -398,87 +402,38 @@ describe("useInteriorPlanImport — 함께 쓰는 중(AC-10)", () => {
 });
 
 // ---------------------------------------------------------------------------------------------
-// 1MB 실측(스펙 "크기 상한 계산"): 보낼 본문 = JSON.stringify({ plan })의 UTF-8 바이트.
-// 짝 없는 서로게이트는 JSON에서 `\udXXX` 6바이트라, 항목 100개 한도 안에서도 1MB를 넘길 수 있다.
+// 본문 한도 실측(스펙 interior-item-limit-200 AC-3, ADR-042): 보낼 본문 = JSON.stringify({ plan })의 UTF-8 바이트.
+// 한도는 서버와 같은 공용 상수 하나다. 크기 최악 계획(`makeWorstPlan`)의 한글(3바이트)을 앞 칸부터 4바이트 글자로
+// 바꿔 1바이트씩 늘려 한도 ±1을 만든다(글자 수는 그대로라 칸 길이 검증을 통과한다).
 
-const LONE = "\ud800";
 const bodyBytes = (plan: InteriorPlanWithItems) =>
   new TextEncoder().encode(JSON.stringify({ plan })).byteLength;
 
-/** 텍스트 칸 길이(코드포인트 상한) 순서. 앞 칸부터 ASCII로 바꾼다 */
-const FIELD_LENGTHS = { memo: 500, trade: 30, vendor: 30, contact: 30, quoteMemo: 200, label: 10 };
-const CHARS_PER_ITEM =
-  FIELD_LENGTHS.memo + FIELD_LENGTHS.trade + 5 * (30 + 30 + 200) + 5 * FIELD_LENGTHS.label;
-
-/** 텍스트가 모두 상한 길이인 항목. 앞에서부터 `ascii`자는 'a'(1바이트), 나머지는 짝 없는 서로게이트(6바이트) */
-function heavyItem(index: number, ascii: number): InteriorItem {
-  let left = Math.max(0, ascii);
-  const text = (length: number) => {
-    const plain = Math.min(left, length);
-    left -= plain;
-    return "a".repeat(plain) + LONE.repeat(length - plain);
-  };
-  const memo = text(FIELD_LENGTHS.memo);
-  const trade = text(FIELD_LENGTHS.trade);
-  const quotes = Array.from({ length: 5 }, (_, quote) => ({
-    id: `q${quote}`,
-    vendor: text(FIELD_LENGTHS.vendor),
-    contact: text(FIELD_LENGTHS.contact),
-    amount: 100,
-    memo: text(FIELD_LENGTHS.quoteMemo),
-  }));
-  const payments = Array.from({ length: 5 }, (_, payment) => ({
-    id: `pay${payment}`,
-    label: text(FIELD_LENGTHS.label),
-    amount: 10,
-    isPaid: false,
-  }));
-  return {
-    id: `heavy${String(index).padStart(3, "0")}`,
-    spaceId: "sp-all",
-    trade,
-    quotes,
-    payments,
-    status: "quoting",
-    memo,
-    createdAt: "2026-10-26T00:00:00.000Z",
-    updatedAt: "2026-10-26T00:00:00.000Z",
-  };
-}
-
-/** 보낼 본문이 정확히 `target` 바이트인 계획(검증 한도 안: 항목 ≤100, 칸 ≤ 상한) */
+/** 본문이 정확히 `target` 바이트인 크기 최악 계획(한글 + 4바이트 글자, 검증 한도 안) */
 function planWithBodyBytes(id: string, target: number): InteriorPlanWithItems {
-  const build = (count: number, ascii: number, trimmed: number) => {
-    let left = ascii;
-    const items = Array.from({ length: count }, (_, index) => {
-      const share = Math.min(left, CHARS_PER_ITEM);
-      left -= share;
-      return heavyItem(index, share);
-    });
-    // 첫 항목 메모 앞의 ASCII를 `trimmed`자 덜어 1바이트씩 맞춘다
-    items[0] = { ...items[0], memo: items[0].memo!.slice(trimmed) };
-    return makePlanP({ id, items });
-  };
-  // 항목을 늘려 처음으로 target 이상이 되는 개수를 찾고, 넘친 만큼 서로게이트→ASCII(−5바이트)와 메모 앞 ASCII 덜기(−1바이트)로 맞춘다
-  let count = 1;
-  for (;;) {
-    const excess = bodyBytes(build(count, 0, 0)) - target;
-    if (excess >= 0 && Math.floor(excess / 5) >= excess % 5) {
-      const plan = build(count, Math.floor(excess / 5), excess % 5);
-      if (plan.items.length > 100) throw new Error("항목 100개 안에서 만들 수 없음");
-      return plan;
-    }
-    count += 1;
-  }
+  let wide = target - bodyBytes(makeWorstPlan(id));
+  if (wide < 0) throw new Error("한글 최악보다 작은 본문은 만들지 않는다");
+  return makeWorstPlan(id, (length) => {
+    const count = Math.min(wide, length);
+    wide -= count;
+    return "😀".repeat(count) + "가".repeat(length - count);
+  });
 }
 
-describe("useInteriorPlanImport — 본문 1MB 실측", () => {
-  it("(준비 확인) 만든 계획의 본문 크기가 정확하고 로컬 검증을 통과한다", () => {
-    const over = planWithBodyBytes("plan-over", MAX_BODY_BYTES + 1);
-    const at = planWithBodyBytes("plan-at", MAX_BODY_BYTES);
-    expect(bodyBytes(over)).toBe(MAX_BODY_BYTES + 1);
-    expect(bodyBytes(at)).toBe(MAX_BODY_BYTES);
-    expect(over.items.length).toBeLessThanOrEqual(100);
+describe("useInteriorPlanImport — 본문 한도 실측(ADR-042)", () => {
+  it("(준비 확인) 한도는 1,843,200바이트(1800KB, D1 문자열 한도 안), 한글 최악 계획은 1.5MB 이상이고 한도 안, 만든 계획은 로컬 검증을 통과한다", () => {
+    expect(INTERIOR_PLAN_IMPORT_MAX_BYTES).toBe(1_843_200);
+    expect(INTERIOR_PLAN_IMPORT_MAX_BYTES).toBeLessThan(2_000_000);
+    const koreanWorstBytes = bodyBytes(makeWorstPlan("plan-worst"));
+    expect(koreanWorstBytes).toBeGreaterThanOrEqual(1_500_000);
+    expect(koreanWorstBytes).toBeLessThan(INTERIOR_PLAN_IMPORT_MAX_BYTES);
+
+    const over = planWithBodyBytes("plan-over", INTERIOR_PLAN_IMPORT_MAX_BYTES + 1);
+    const at = planWithBodyBytes("plan-at", INTERIOR_PLAN_IMPORT_MAX_BYTES);
+    expect(bodyBytes(over)).toBe(INTERIOR_PLAN_IMPORT_MAX_BYTES + 1);
+    expect(bodyBytes(at)).toBe(INTERIOR_PLAN_IMPORT_MAX_BYTES);
+    expect(over.items).toHaveLength(INTERIOR_ITEM_MAX_COUNT);
+    expect(over.lineOrder).toHaveLength(INTERIOR_LINE_ORDER_MAX_COUNT);
     const storage = createMemoryStorage({
       [INTERIOR_PLANS_STORAGE_KEY]: toStoredPlans([over, at]),
     });
@@ -487,35 +442,26 @@ describe("useInteriorPlanImport — 본문 1MB 실측", () => {
       createId: () => "x",
       now: () => "2026-10-27T00:00:00.000Z",
     }).getSnapshot();
-    expect(snapshot.status).toBe("ok");
-    // 한글만이면(3바이트) 항목 100개 최악도 1MB 안이다(스펙 계산 ~0.7MB 확인)
-    const korean = makePlanP({
-      id: "plan-korean",
-      items: Array.from({ length: 100 }, (_, index) => {
-        const item = heavyItem(index, 0);
-        const swap = (text: string) => text.replaceAll(LONE, "가");
-        return {
-          ...item,
-          trade: swap(item.trade),
-          memo: swap(item.memo!),
-          quotes: item.quotes!.map((quote) => ({
-            ...quote,
-            vendor: swap(quote.vendor!),
-            contact: swap(quote.contact!),
-            memo: swap(quote.memo!),
-          })),
-          payments: item.payments!.map((payment) => ({ ...payment, label: swap(payment.label) })),
-        };
-      }),
-    });
-    expect(bodyBytes(korean)).toBeLessThan(MAX_BODY_BYTES);
-    expect(bodyBytes(korean)).toBeGreaterThan(600_000);
+    expect(snapshot).toEqual({ status: "ok", plans: [over, at] });
   });
 
-  it("1,048,577바이트 계획은 보내지 않고 다음 계획은 보낸다: failed(tooLarge, 1개), 기록은 보낸 것만", async () => {
-    const over = planWithBodyBytes("plan-over", MAX_BODY_BYTES + 1);
+  it(`한글 최악 항목 ${INTERIOR_ITEM_MAX_COUNT}개 계획은 보내고 계정 계획이 로컬 원문과 같다`, async () => {
+    const worst = makeWorstPlan("plan-worst");
+    const { sent, state, api, storage, plansRaw } = setup({ plans: [worst] });
+    await waitFor(() =>
+      expect(state()).toEqual({ userId: USER_ID, status: "done", importedCount: 1 }),
+    );
+    expect(sent()).toHaveLength(1);
+    expect(api.server.plans).toEqual([worst]);
+    expect(storage.getItem(INTERIOR_PLANS_STORAGE_KEY)).toBe(plansRaw);
+  });
+
+  it("한도 +1바이트 계획은 보내지 않고 다음 계획은 보낸다: failed(tooLarge, 1개), 기록은 보낸 것만, 로컬 원문 그대로", async () => {
+    const over = planWithBodyBytes("plan-over", INTERIOR_PLAN_IMPORT_MAX_BYTES + 1);
     const small = planTwo();
-    const { sentIds, records, state, onImported } = setup({ plans: [over, small] });
+    const { sentIds, records, state, onImported, storage, plansRaw } = setup({
+      plans: [over, small],
+    });
     await waitFor(() =>
       expect(state()).toEqual({
         userId: USER_ID,
@@ -526,19 +472,51 @@ describe("useInteriorPlanImport — 본문 1MB 실측", () => {
     );
     expect(sentIds()).toEqual(["plan-two"]);
     expect(records()).toEqual({ [USER_ID]: ["plan-two"] });
+    expect(storage.getItem(INTERIOR_PLANS_STORAGE_KEY)).toBe(plansRaw);
     // 크기 초과는 실패로 안내하므로 "옮겼습니다" 알림은 띄우지 않는다(현재 동작 고정)
     expect(onImported).not.toHaveBeenCalled();
   });
 
-  it("정확히 1,048,576바이트면 보낸다(서버도 > 한도만 413)", async () => {
-    const at = planWithBodyBytes("plan-at", MAX_BODY_BYTES);
+  it("한도 +1바이트 계획만 있으면 아무것도 보내지 않고 이전 기록도 쓰지 않는다", async () => {
+    const over = planWithBodyBytes("plan-over", INTERIOR_PLAN_IMPORT_MAX_BYTES + 1);
+    const { sent, state, storage, plansRaw, importsRaw } = setup({ plans: [over] });
+    await waitFor(() =>
+      expect(state()).toEqual({
+        userId: USER_ID,
+        status: "failed",
+        reason: "tooLarge",
+        failedCount: 1,
+      }),
+    );
+    expect(sent()).toHaveLength(0);
+    expect(storage.getItem(INTERIOR_PLANS_STORAGE_KEY)).toBe(plansRaw);
+    expect(storage.getItem(INTERIOR_PLAN_IMPORTS_STORAGE_KEY)).toBe(importsRaw);
+  });
+
+  it("정확히 한도 바이트면 보낸다(서버도 > 한도만 413)", async () => {
+    const at = planWithBodyBytes("plan-at", INTERIOR_PLAN_IMPORT_MAX_BYTES);
     const { sent, state } = setup({ plans: [at] });
     await waitFor(() =>
       expect(state()).toEqual({ userId: USER_ID, status: "done", importedCount: 1 }),
     );
     expect(sent()).toHaveLength(1);
     expect(new TextEncoder().encode(JSON.stringify(sent()[0].body)).byteLength).toBe(
-      MAX_BODY_BYTES,
+      INTERIOR_PLAN_IMPORT_MAX_BYTES,
     );
+  });
+
+  it("짝 없는 서로게이트로 가득 찬 최악 계획(JSON에서 글자당 6바이트)은 tooLarge로 남는다", async () => {
+    const lone = makeWorstPlan("plan-lone", (length) => "\ud800".repeat(length));
+    expect(bodyBytes(lone)).toBeGreaterThan(INTERIOR_PLAN_IMPORT_MAX_BYTES);
+    const { sent, state } = setup({ plans: [lone] });
+    await waitFor(() =>
+      expect(state()).toEqual({
+        userId: USER_ID,
+        status: "failed",
+        reason: "tooLarge",
+        failedCount: 1,
+      }),
+    );
+    expect(sent()).toHaveLength(0);
   });
 });

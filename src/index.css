@@ -278,7 +278,8 @@ button:disabled {
 
 /*
  * 버튼 눌림 표시(스펙 ui-refresh 규칙 5): 누르는 동안 살짝 줄고 채움이 한 단계 어두워진다. 끌어 옮기는 손잡이
- * (dnd-kit, aria-roledescription)는 끄는 동안 모양이 바뀌지 않게 뺀다. :where로 감싸 컴포넌트가 덮어쓸 수 있다.
+ * (dnd-kit, aria-roledescription)는 끄는 동안 모양이 바뀌지 않게 뺀다. 흐리지만 누를 수 있는 버튼(aria-disabled)도
+ * 눌린 듯 보이지 않게 뺀다. :where로 감싸 컴포넌트가 덮어쓸 수 있다.
  */
 :where(button) {
   transition:
@@ -286,7 +287,7 @@ button:disabled {
     filter 120ms ease-out;
 }
 
-:where(button:not(:disabled, [aria-roledescription]):active) {
+:where(button:not(:disabled, [aria-disabled="true"], [aria-roledescription]):active) {
   transform: scale(0.98);
   filter: brightness(0.95);
 }
@@ -300,7 +301,7 @@ button:disabled {
     transition: none;
   }
 
-  :where(button:not(:disabled, [aria-roledescription]):active) {
+  :where(button:not(:disabled, [aria-disabled="true"], [aria-roledescription]):active) {
     transform: none;
   }
 }

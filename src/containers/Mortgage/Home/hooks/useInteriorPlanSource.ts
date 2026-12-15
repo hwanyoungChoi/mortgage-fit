@@ -75,7 +75,7 @@ const NOT_READY: InteriorPlanSourceWriteFailure = { ok: false, reason: "notReady
 const CONFLICT: InteriorPlanSourceWriteFailure = { ok: false, reason: "conflict" };
 
 /**
- * 만들기(계획 POST·항목 POST)의 400은 상한(계획 3개·항목 100개)이다. 필드는 화면이 같은 검증 함수로 먼저 본다.
+ * 만들기(계획 POST·항목 POST)의 400은 상한(계획 3개·항목 200개)이다. 필드는 화면이 같은 검증 함수로 먼저 본다.
  * 404는 함께 쓰는 중이면 상대가 지웠을 수도 있어 사유를 나눈다(혼자면 notFound). 응답 형식 오류는 연결 오류로 본다.
  */
 function toWriteFailure(

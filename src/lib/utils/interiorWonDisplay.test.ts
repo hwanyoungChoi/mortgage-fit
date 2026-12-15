@@ -3,7 +3,7 @@
 // 화면(목록·요약·표·허브·가리기)은 MortgageHome.wonUnit.test.tsx·MortgageHub.wonUnit.test.tsx가 본다.
 import { describe, expect, it } from "vitest";
 
-import { MAX_WON } from "@/lib/constants/interiorPlan";
+import { INTERIOR_ITEM_MAX_COUNT, MAX_WON } from "@/lib/constants/interiorPlan";
 import { makePlanM, PLAN_M_CSV_LINES, simpleTime } from "@/test/interiorSimpleFixture";
 
 import { formatThousands, formatWon } from "./amount";
@@ -170,8 +170,8 @@ describe("0원과 미정(qa Q1·Q10)", () => {
 });
 
 describe("상한 합계(qa Q5): 정수 오차·지수 표기 없음", () => {
-  it("항목 100개 × 확정 MAX_WON → 지출 예정 999,999,999,999,900원, 총 예산 MAX_WON이면 남은 −989,999,999,999,901원", () => {
-    const items = Array.from({ length: 100 }, (_, index) => ({
+  it(`항목 ${INTERIOR_ITEM_MAX_COUNT}개 × 확정 MAX_WON → 지출 예정 1,999,999,999,999,800원, 총 예산 MAX_WON이면 남은 −1,989,999,999,999,801원`, () => {
+    const items = Array.from({ length: INTERIOR_ITEM_MAX_COUNT }, (_, index) => ({
       id: `max${index}`,
       spaceId: "sp-whole",
       trade: "도배",
@@ -183,12 +183,12 @@ describe("상한 합계(qa Q5): 정수 오차·지수 표기 없음", () => {
     }));
     const plan = { ...planMWith({ budgetWon: MAX_WON }), items };
     const summary = summarizeInteriorPlan(plan);
-    expect(summary.plannedTotalWon).toBe(999_999_999_999_900);
-    expect(summary.remainingWon).toBe(-989_999_999_999_901);
+    expect(summary.plannedTotalWon).toBe(1_999_999_999_999_800);
+    expect(summary.remainingWon).toBe(-1_989_999_999_999_801);
     expect(Number.isSafeInteger(summary.plannedTotalWon)).toBe(true);
     expect(Number.isSafeInteger(summary.remainingWon)).toBe(true);
-    expect(formatWon(summary.plannedTotalWon)).toBe("999,999,999,999,900원");
-    expect(formatThousands(-summary.remainingWon!)).toBe("989,999,999,999,901");
-    expect(csvLinesOf(plan).at(-1)).toBe("계,,,,999999999999900,");
+    expect(formatWon(summary.plannedTotalWon)).toBe("1,999,999,999,999,800원");
+    expect(formatThousands(-summary.remainingWon!)).toBe("1,989,999,999,999,801");
+    expect(csvLinesOf(plan).at(-1)).toBe("계,,,,1999999999999800,");
   });
 });

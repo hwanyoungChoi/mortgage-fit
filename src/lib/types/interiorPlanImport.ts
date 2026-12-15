@@ -5,7 +5,7 @@ export type InteriorPlanImportStore = IdsByUserStore;
 
 /**
  * import 실패. limit: 400(계정 계획 3개 상한), network: 연결·서버 오류,
- * tooLarge: 보낼 본문이 서버 한도(1MB)를 넘어 보내지 않았다(다시 해도 같다).
+ * tooLarge: 보낼 본문이 서버 한도(`INTERIOR_PLAN_IMPORT_MAX_BYTES`, 1800KB)를 넘어 보내지 않았다(다시 해도 같다).
  */
 export type InteriorPlanImportFailureReason = "limit" | "network" | "tooLarge";
 

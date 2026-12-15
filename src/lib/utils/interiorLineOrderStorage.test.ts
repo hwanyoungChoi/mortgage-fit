@@ -2,6 +2,7 @@
 // 줄 순서 `lineOrder` 쓰기·보존과 업체 미정 견적 보존. 원문(`interior-plans`)에서 키가 아예 없는지 `Object.hasOwn`으로 본다.
 import { describe, expect, it, vi } from "vitest";
 
+import { INTERIOR_LINE_ORDER_MAX_COUNT as LINE_MAX } from "@/lib/constants/interiorPlan";
 import { makePlanP } from "@/test/interiorPlanFixture";
 import { makeSimplePlanP, simpleTime } from "@/test/interiorSimpleFixture";
 import { createMemoryStorage } from "@/test/memoryStorage";
@@ -142,7 +143,7 @@ describe("틀린 lineOrder는 invalid이고 쓰지 않는다", () => {
     ["중복", ["r1:rq1", "r1:rq1"]],
     ['"a:b:c"', ["a:b:c"]],
     ['":q"', [":q"]],
-    ["501개", Array.from({ length: 501 }, (_, i) => `r${i}:`)],
+    [`${LINE_MAX + 1}개`, Array.from({ length: LINE_MAX + 1 }, (_, i) => `r${i}:`)],
   ])("%s → invalid, setItem 0회, 원문 그대로", (_, lineOrder) => {
     const storage = seeded([makeSimplePlanP({ lineOrder: P_ORDER })]);
     const before = storage.getItem(INTERIOR_PLANS_STORAGE_KEY);

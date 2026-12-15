@@ -3,7 +3,11 @@
 // 예시 P(R1~R5)·P⁺(R1~R7)·L(X·Y·Z) 줄 key는 `r{n}:rq{n}`, `item-x:q1`·`item-x:q2`·`item-y:`·`item-z:q3`다.
 import { describe, expect, it } from "vitest";
 
-import { INTERIOR_ITEM_MAX_COUNT, INTERIOR_QUOTE_MAX_COUNT } from "@/lib/constants/interiorPlan";
+import {
+  INTERIOR_ITEM_MAX_COUNT,
+  INTERIOR_LINE_ORDER_MAX_COUNT,
+  INTERIOR_QUOTE_MAX_COUNT,
+} from "@/lib/constants/interiorPlan";
 import {
   legacyY,
   makePlanL,
@@ -206,7 +210,7 @@ describe("lineOrderAfterMove — 쓰기 값 (AC-3)", () => {
     expect(lineOrderAfterMove(groups, moved, "도배", "r2:rq2", "r1:rq1")).toBeNull();
   });
 
-  it("줄 500개(항목 100 × 견적 5)에서도 출력이 parseLineOrder를 통과하고 길이 = 줄 수", () => {
+  it(`줄 ${INTERIOR_LINE_ORDER_MAX_COUNT}개(항목 ${INTERIOR_ITEM_MAX_COUNT} × 견적 ${INTERIOR_QUOTE_MAX_COUNT})에서도 출력이 parseLineOrder를 통과하고 길이 = 줄 수`, () => {
     const items: InteriorItem[] = Array.from({ length: INTERIOR_ITEM_MAX_COUNT }, (_, index) => ({
       id: `i${index}`,
       spaceId: "sp-whole",
@@ -220,8 +224,9 @@ describe("lineOrderAfterMove — 쓰기 값 (AC-3)", () => {
       updatedAt: simpleTime(0),
     }));
     const groups = groupsOf({ items, lineOrder: ["i0:", "gone:q"] });
-    const lineOrder = lineOrderAfterMove(groups, groups, "욕실", "i99:q4", "i1:q0");
-    expect(lineOrder).toHaveLength(500);
+    const last = `i${INTERIOR_ITEM_MAX_COUNT - 1}:q${INTERIOR_QUOTE_MAX_COUNT - 1}`;
+    const lineOrder = lineOrderAfterMove(groups, groups, "욕실", last, "i1:q0");
+    expect(lineOrder).toHaveLength(INTERIOR_LINE_ORDER_MAX_COUNT);
     expect(parseLineOrder(lineOrder)).toStrictEqual(lineOrder);
   });
 

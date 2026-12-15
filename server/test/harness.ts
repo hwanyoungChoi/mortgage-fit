@@ -57,6 +57,8 @@ type ApiOptions = {
   /** `createUser`가 돌려준 쿠키. 없으면 비로그인 */
   cookie?: string;
   body?: unknown;
+  /** JSON.stringify 대신 그대로 보낼 본문 원문(공백 패딩 등 바이트를 정확히 맞출 때) */
+  rawBody?: string;
   /** 기본은 같은 출처. null이면 Origin 헤더를 보내지 않는다 */
   origin?: string | null;
 };
@@ -66,17 +68,18 @@ export function callApi(
   db: D1Database,
   method: string,
   path: string,
-  { cookie, body, origin = ORIGIN }: ApiOptions = {},
+  { cookie, body, rawBody, origin = ORIGIN }: ApiOptions = {},
 ): Promise<Response> {
+  const text = rawBody ?? (body === undefined ? undefined : JSON.stringify(body));
   const headers = new Headers();
   if (cookie !== undefined) headers.set("Cookie", cookie);
   if (origin !== null) headers.set("Origin", origin);
-  if (body !== undefined) headers.set("Content-Type", "application/json");
+  if (text !== undefined) headers.set("Content-Type", "application/json");
   // 들어오는 요청의 `cf` 속성은 라우터·핸들러가 읽지 않는다.
   const request = new Request(`${ORIGIN}${path}`, {
     method,
     headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: text,
   }) as WorkerRequest;
   const workerEnv: WorkerEnv = { DB: db, ASSETS: NO_ASSETS };
   return Promise.resolve(worker.fetch(request, workerEnv));

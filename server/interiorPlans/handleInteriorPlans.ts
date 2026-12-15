@@ -10,6 +10,7 @@ import {
 } from "./parseInteriorPlanRequests";
 import {
   INTERIOR_ITEM_MAX_COUNT,
+  INTERIOR_PLAN_IMPORT_MAX_BYTES,
   INTERIOR_PLAN_MAX_COUNT,
 } from "../../src/lib/constants/interiorPlan";
 import { createRandomId } from "../../src/lib/utils/createRandomId";
@@ -34,13 +35,11 @@ import type {
 /** 플랜·항목 쓰기 본문 한도. 항목 최악 ~7KB(짝 없는 서로게이트 2배 ~14KB), 플랜 + 가져올 항목 30개도 이 안이다 */
 const WRITE_MAX_BYTES = 16 * 1024;
 /**
- * 플랜 PATCH 본문 한도(ADR-036 D2 A). `lineOrder` 최악은 줄 key 129자(64자 id 두 개 + `:`) → JSON 원소 132바이트 × 500개
- * ≈ 66KB이고, 함께 보낼 수 있는 다른 키(공간 30개 등 수 KB) 여유를 더해 128KB. key는 ASCII뿐이라 이스케이프로 부풀지 않는다.
- * 항목 쓰기·계획 POST는 `WRITE_MAX_BYTES` 그대로다
+ * 플랜 PATCH 본문 한도(ADR-036 D2 A, ADR-042). `lineOrder` 최악은 줄 key 129자(64자 id 두 개 + `:`) → JSON 원소
+ * 132바이트 × 1,000개 = 132,000B이고, 함께 보낼 수 있는 다른 키(공간 30개 등 수 KB)를 더하면 ~140KB라 256KB.
+ * key는 ASCII뿐이라 이스케이프로 부풀지 않는다. 항목 쓰기·계획 POST는 `WRITE_MAX_BYTES` 그대로다
  */
-const PLAN_PATCH_MAX_BYTES = 128 * 1024;
-/** import는 플랜 1개씩. 본문을 통째로 바인딩하므로 D1 바인딩 한도(2MB) 안 */
-const IMPORT_MAX_BYTES = 1024 * 1024;
+const PLAN_PATCH_MAX_BYTES = 256 * 1024;
 const NO_STORE = { "Cache-Control": "no-store" };
 
 type PlanRow = {
@@ -211,7 +210,7 @@ export async function importInteriorPlan(
   db: D1Database,
   userId: string,
 ): Promise<Response> {
-  const body = await readJsonBody(request, IMPORT_MAX_BYTES);
+  const body = await readJsonBody(request, INTERIOR_PLAN_IMPORT_MAX_BYTES);
   if (!body.ok) return body.response;
   const parsed = parsePlanImportRequest(body.value);
   if (!parsed.ok) return invalidParams(parsed.message);
@@ -336,7 +335,7 @@ const itemResponse = (status: number, item: InteriorItem) => {
 /**
  * POST /api/interior-plans/{id}/items `{ item }` → 201 `{ item }`. id·시각은 서버가 만든다. 항목은 플랜을 만든 사람의
  * 행(`plan_user_id`)으로 들어간다. 플랜 범위·개수 확인과 넣기는 한 문장이고, 0행이면 같은 batch의 두 번째 문장이 읽은
- * 플랜 존재로 404(플랜 없음)와 400(100개)을 가른다.
+ * 플랜 존재로 404(플랜 없음)와 400(`INTERIOR_ITEM_MAX_COUNT`개)을 가른다.
  */
 export async function createInteriorItem(
   request: Request,

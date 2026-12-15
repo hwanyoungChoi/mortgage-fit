@@ -6,6 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import AppRoutes from "@/AppRoutes";
+import { INTERIOR_ITEM_MAX_COUNT as MAX } from "@/lib/constants/interiorPlan";
 import { INTERIOR_PLANS_STORAGE_KEY } from "@/lib/utils/interiorPlanStorage";
 import { PRIVACY_MODE_STORAGE_KEY } from "@/lib/utils/privacyModeStorage";
 import { SESSION_HINT_STORAGE_KEY } from "@/lib/utils/sessionHintStorage";
@@ -21,6 +22,8 @@ import {
 } from "@/test/interiorSimpleFixture";
 import { createMemoryStorage } from "@/test/memoryStorage";
 import { renderWithQueryClient } from "@/test/renderWithQueryClient";
+
+import { ITEM_LIMIT_MESSAGE } from "./planWriteFailure";
 
 import type {
   InteriorItem,
@@ -523,7 +526,7 @@ describe("AC-5 우리 집에는 가리기가 없다 (privacy-mode true)", () => 
   });
 });
 
-describe("AC-2(e) 상한은 항목 수 100개(줄 수가 아님)", () => {
+describe(`AC-2(e) 상한은 항목 수 ${MAX}개(줄 수가 아님) · 상한 안내(스펙 interior-item-limit-200 AC-6·7)`, () => {
   const bulk = (count: number): InteriorItem[] =>
     Array.from({ length: count }, (_, index) => ({
       id: `bulk${index}`,
@@ -535,8 +538,13 @@ describe("AC-2(e) 상한은 항목 수 100개(줄 수가 아님)", () => {
       updatedAt: simpleTime(1),
     }));
 
-  it("항목 99개(그중 하나가 견적 5개라 줄 103개)면 [줄 추가] 활성", async () => {
-    const items = bulk(99);
+  /** 글자가 있는 role="status" 영역(상한인 동안 빈 영역이 미리 있다) */
+  const shownStatuses = () =>
+    screen.queryAllByRole("status").filter((status) => status.textContent !== "");
+
+  it(`항목 ${MAX - 1}개(그중 하나가 견적 5개라 줄 ${MAX + 3}개)면 [줄 추가] 활성`, async () => {
+    const user = userEvent.setup();
+    const items = bulk(MAX - 1);
     items[0] = {
       ...items[0],
       quotes: Array.from({ length: 5 }, (_, index) => ({
@@ -546,16 +554,122 @@ describe("AC-2(e) 상한은 항목 수 100개(줄 수가 아님)", () => {
       })),
     };
     await renderLoggedOut(storageWith([makeSimplePlanP({ items })]));
-    expect(screen.getAllByRole("checkbox", { name: / 확정$/ })).toHaveLength(103);
-    expect(screen.getByRole("button", { name: "줄 추가" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "도배에 줄 추가" })).toBeEnabled();
+    expect(screen.getAllByRole("checkbox", { name: / 확정$/ })).toHaveLength(MAX + 3);
+    const fab = screen.getByRole("button", { name: "줄 추가" });
+    const groupAdd = screen.getByRole("button", { name: "도배에 줄 추가" });
+    for (const button of [fab, groupAdd]) {
+      expect(button).not.toHaveAttribute("aria-disabled");
+      expect(button).not.toHaveAttribute("aria-describedby");
+    }
+    expect(screen.queryByText(ITEM_LIMIT_MESSAGE)).not.toBeInTheDocument();
+    await user.click(groupAdd);
+    expect(screen.getByRole("dialog", { name: "줄 추가" })).toBeInTheDocument();
   });
 
-  it("항목 100개(줄은 100개)면 [줄 추가]·묶음 끝 버튼 비활성 + 기존 상한 문구", async () => {
-    await renderLoggedOut(storageWith([makeSimplePlanP({ items: bulk(100) })]));
-    expect(screen.getByRole("button", { name: "줄 추가" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "도배에 줄 추가" })).toBeDisabled();
-    expect(screen.getByText("항목은 계획마다 100개까지 적을 수 있습니다")).toBeInTheDocument();
+  it(`항목 ${MAX}개면 두 버튼은 흐리지만 누를 수 있고(aria-disabled), 눌러도(Enter·Space 포함) 시트 대신 누른 버튼 옆에 문구 하나`, async () => {
+    const user = userEvent.setup();
+    await renderLoggedOut(storageWith([makeSimplePlanP({ items: bulk(MAX) })]));
+    const fab = screen.getByRole("button", { name: "줄 추가", description: ITEM_LIMIT_MESSAGE });
+    const groupAdd = screen.getByRole("button", {
+      name: "도배에 줄 추가",
+      description: ITEM_LIMIT_MESSAGE,
+    });
+    expect(fab).toHaveAttribute("aria-disabled", "true");
+    expect(groupAdd).toHaveAttribute("aria-disabled", "true");
+    expect(fab).toBeEnabled();
+    expect(groupAdd).toBeEnabled();
+    // 목록 맨 위 문구는 role 없이 늘 있다(버튼 설명). 누르기 전에는 옆 문구가 없다
+    const topNote = screen.getByText(ITEM_LIMIT_MESSAGE);
+    expect(topNote).not.toHaveAttribute("role");
+    expect(shownStatuses()).toEqual([]);
+
+    await user.click(groupAdd);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(shownStatuses()).toHaveLength(1);
+    const groupHint = shownStatuses()[0];
+    expect(groupHint).toHaveTextContent(ITEM_LIMIT_MESSAGE);
+    expect(groupAdd.nextElementSibling).toBe(groupHint);
+
+    // 다른 버튼을 누르면 그 옆으로 옮겨 간다(한 번에 하나). 여러 번 눌러도 쌓이지 않는다
+    await user.click(fab);
+    await user.click(fab);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(shownStatuses()).toHaveLength(1);
+    expect(fab.nextElementSibling).toBe(shownStatuses()[0]);
+    expect(groupHint).toHaveTextContent("");
+
+    // Enter·Space도 같은 핸들러(시트 없음, 묶음 옆으로)
+    groupAdd.focus();
+    await user.keyboard("{Enter}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(shownStatuses()).toEqual([groupHint]);
+    fab.focus();
+    await user.keyboard(" ");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(shownStatuses()).toEqual([fab.nextElementSibling]);
+
+    // 저절로 사라지지 않는다
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(shownStatuses()).toHaveLength(1);
+  });
+
+  it(`항목 ${MAX}개에서 줄 하나를 지우면(${MAX - 1}개) 옆 문구가 사라지고 버튼이 다시 시트를 연다`, async () => {
+    const user = userEvent.setup();
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    await renderLoggedOut(storageWith([makeSimplePlanP({ items: bulk(MAX) })]));
+    await user.click(screen.getByRole("button", { name: "줄 추가" }));
+    expect(shownStatuses()).toHaveLength(1);
+
+    const [firstLine] = screen.getAllByRole("button", { name: /^도배 업체.* 열기$/ });
+    await user.click(firstLine);
+    const sheet = screen.getByRole("dialog", { name: "줄" });
+    await user.click(within(sheet).getByRole("button", { name: "삭제" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    const fab = screen.getByRole("button", { name: "줄 추가" });
+    expect(fab).not.toHaveAttribute("aria-disabled");
+    expect(fab).not.toHaveAttribute("aria-describedby");
+    expect(shownStatuses()).toEqual([]);
+    expect(screen.queryByText(ITEM_LIMIT_MESSAGE)).not.toBeInTheDocument();
+    await user.click(fab);
+    expect(screen.getByRole("dialog", { name: "줄 추가" })).toBeInTheDocument();
+  });
+
+  it(`(qa, AC-7 로그아웃) 시트를 연 사이 저장소가 ${MAX}개가 되면(다른 탭) 저장은 local limit → 시트 안에 상한 문구, 입력·저장소 그대로`, async () => {
+    const user = userEvent.setup();
+    const storage = storageWith([makeSimplePlanP({ items: bulk(MAX - 1) })]);
+    await renderLoggedOut(storage);
+    await user.click(screen.getByRole("button", { name: "줄 추가" }));
+    const dialog = screen.getByRole("dialog", { name: "줄 추가" });
+    await user.type(within(dialog).getByLabelText("구분"), "방범창");
+    // 다른 탭이 200번째를 넣었다(이 탭 스토어는 알림 없이 저장소만 바뀜)
+    storage.setItem(
+      INTERIOR_PLANS_STORAGE_KEY,
+      toStoredPlans([makeSimplePlanP({ items: bulk(MAX) })]),
+    );
+    const before = storage.getItem(INTERIOR_PLANS_STORAGE_KEY);
+    await user.click(within(dialog).getByRole("button", { name: "저장" }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(ITEM_LIMIT_MESSAGE);
+    expect(within(dialog).getByLabelText("구분")).toHaveValue("방범창");
+    expect(storage.getItem(INTERIOR_PLANS_STORAGE_KEY)).toBe(before);
+  });
+
+  it(`화면은 ${MAX - 1}개인데 서버에는 이미 ${MAX}개면(다른 기기) 시트 저장이 400 → 시트 안에 상한 문구, 입력 그대로`, async () => {
+    const user = userEvent.setup();
+    const { api } = renderLoggedIn([makeSimplePlanP({ items: bulk(MAX - 1) })], P_HASH);
+    await user.click(await screen.findByRole("button", { name: "줄 추가" }));
+    const dialog = screen.getByRole("dialog", { name: "줄 추가" });
+    await user.type(within(dialog).getByLabelText("구분"), "방범창");
+    await user.type(within(dialog).getByLabelText("업체(비우면 미정)"), "가나");
+    api.server.respond = (call) =>
+      call.method === "POST" && call.path.endsWith("/items")
+        ? errorResponse(400, "invalidParams")
+        : undefined;
+    await user.click(within(dialog).getByRole("button", { name: "저장" }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(ITEM_LIMIT_MESSAGE);
+    expect(within(dialog).queryByText("invalidParams")).not.toBeInTheDocument();
+    expect(within(dialog).getByLabelText("구분")).toHaveValue("방범창");
+    expect(within(dialog).getByLabelText("업체(비우면 미정)")).toHaveValue("가나");
   });
 });
 

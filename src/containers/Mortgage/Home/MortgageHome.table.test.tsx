@@ -8,6 +8,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import AppRoutes from "@/AppRoutes";
+import { INTERIOR_ITEM_MAX_COUNT, MAX_WON } from "@/lib/constants/interiorPlan";
 import { INTERIOR_PLAN_TABLE_EMPTY_MESSAGE } from "@/lib/constants/interiorPlanTable";
 import { downloadTextFile } from "@/lib/utils/downloadTextFile";
 import { INTERIOR_PLANS_STORAGE_KEY } from "@/lib/utils/interiorPlanStorage";
@@ -238,19 +239,26 @@ describe("표 보기 (로그아웃, 기기 날짜 2026-10-27)", () => {
       expect(tableText(planTable()).at(-1)).toEqual(["계", "", "", "", "0", ""]);
     });
 
-    it("항목 100개 모두 확정 999,999,999 → 계 '999,999,999,000,000'", async () => {
-      const items: InteriorItem[] = Array.from({ length: 100 }, (_, index) => ({
+    it(`항목 ${INTERIOR_ITEM_MAX_COUNT}개 모두 확정 MAX_WON → 계 '1,999,999,999,999,800'`, async () => {
+      const items: InteriorItem[] = Array.from({ length: INTERIOR_ITEM_MAX_COUNT }, (_, index) => ({
         id: `max-${index}`,
         spaceId: P_SPACES[index % P_SPACES.length].id,
         trade: "도배",
-        quotes: [{ id: `mq-${index}`, vendor: "업체", amount: 999_999_999 }],
+        quotes: [{ id: `mq-${index}`, vendor: "업체", amountWon: MAX_WON }],
         confirmedQuoteId: `mq-${index}`,
         status: "confirmed",
         createdAt: pTime(1),
         updatedAt: pTime(1),
       }));
       await renderApp(storageWith([makePlanQ({ items })]), "#/home/plan-q?view=table");
-      expect(tableText(planTable()).at(-1)).toEqual(["계", "", "", "", "999,999,999,000,000", ""]);
+      expect(tableText(planTable()).at(-1)).toEqual([
+        "계",
+        "",
+        "",
+        "",
+        "1,999,999,999,999,800",
+        "",
+      ]);
     });
 
     it("읽기 전용: 표 보기에는 [줄 추가]·묶음 목록이 없고, 줄·칸을 눌러도 줄 시트가 열리지 않는다", async () => {

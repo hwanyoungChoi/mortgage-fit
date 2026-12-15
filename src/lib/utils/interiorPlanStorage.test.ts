@@ -2,11 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   INTERIOR_ITEM_MAX_COUNT,
+  INTERIOR_LINE_ORDER_MAX_COUNT,
   INTERIOR_PLAN_CREATE_MAX_ITEMS,
   INTERIOR_PLAN_MAX_COUNT,
   INTERIOR_QUOTE_MAX_COUNT,
 } from "@/lib/constants/interiorPlan";
 import { makePlanP, P_SPACES, pTime, toStoredPlans } from "@/test/interiorPlanFixture";
+import { makeWorstPlan } from "@/test/interiorWorstPlanFixture";
 import { createMemoryStorage } from "@/test/memoryStorage";
 
 import {
@@ -472,7 +474,7 @@ describe("접근 불가·쓰기 실패", () => {
   });
 });
 
-describe("상한 (U9: 플랜 3 · 항목 100 · 견적 5 · 만들기 items 30)", () => {
+describe("상한 (U9: 플랜 3 · 항목 200 · 견적 5 · 만들기 items 30)", () => {
   it(`플랜 ${INTERIOR_PLAN_MAX_COUNT - 1}개면 만들 수 있고, ${INTERIOR_PLAN_MAX_COUNT}개면 limit·쓰지 않음`, () => {
     const storage = createMemoryStorage();
     const store = createStore(storage);
@@ -485,17 +487,40 @@ describe("상한 (U9: 플랜 3 · 항목 100 · 견적 5 · 만들기 items 30)"
     expect(stored(storage).plans).toHaveLength(3);
   });
 
-  it(`항목 ${INTERIOR_ITEM_MAX_COUNT - 1}개면 하나 더, ${INTERIOR_ITEM_MAX_COUNT}개면 limit`, () => {
-    const items = Array.from({ length: INTERIOR_ITEM_MAX_COUNT - 1 }, (_, index) => ({
-      ...makePlanP().items[3],
-      id: `bulk${index}`,
-    }));
-    const storage = seededStorage([makePlanP({ items })]);
+  const bulkItems = (count: number) =>
+    Array.from({ length: count }, (_, index) => ({ ...makePlanP().items[3], id: `bulk${index}` }));
+
+  it(`항목 ${INTERIOR_ITEM_MAX_COUNT - 1}개면 하나 더, ${INTERIOR_ITEM_MAX_COUNT}개면 limit·원문 그대로`, () => {
+    const storage = seededStorage([makePlanP({ items: bulkItems(INTERIOR_ITEM_MAX_COUNT - 1) })]);
     const store = createStore(storage);
     expect(store.addItem("plan-p", itemInput()).ok).toBe(true);
-    expect(stored(storage).plans[0].items).toHaveLength(100);
+    expect(stored(storage).plans[0].items).toHaveLength(INTERIOR_ITEM_MAX_COUNT);
+    const before = storage.getItem(INTERIOR_PLANS_STORAGE_KEY);
     expect(store.addItem("plan-p", itemInput())).toEqual({ ok: false, reason: "limit" });
-    expect(stored(storage).plans[0].items).toHaveLength(100);
+    expect(storage.getItem(INTERIOR_PLANS_STORAGE_KEY)).toBe(before);
+  });
+
+  it(`이미 항목 ${INTERIOR_ITEM_MAX_COUNT + 1}개인 플랜도 읽히고 추가는 limit·원문 그대로`, () => {
+    const storage = seededStorage([makePlanP({ items: bulkItems(INTERIOR_ITEM_MAX_COUNT + 1) })]);
+    const store = createStore(storage);
+    expect(plansOf(store.getSnapshot())[0].items).toHaveLength(INTERIOR_ITEM_MAX_COUNT + 1);
+    const before = storage.getItem(INTERIOR_PLANS_STORAGE_KEY);
+    expect(store.addItem("plan-p", itemInput())).toEqual({ ok: false, reason: "limit" });
+    expect(storage.getItem(INTERIOR_PLANS_STORAGE_KEY)).toBe(before);
+  });
+
+  it(`크기 최악 항목 ${INTERIOR_ITEM_MAX_COUNT}개 계획(lineOrder ${INTERIOR_LINE_ORDER_MAX_COUNT}개)을 저장하고 다시 읽으면 같다`, () => {
+    const worst = makeWorstPlan("plan-worst");
+    const last = worst.items.at(-1)!;
+    const storage = seededStorage([{ ...worst, items: worst.items.slice(0, -1) }]);
+    // 항목 필드만 쓰인다(id·시각은 스토어가 만든다)
+    const added = createStore(storage).addItem("plan-worst", last);
+    if (!added.ok) throw new Error(`추가 실패: ${added.reason}`);
+    const { id, createdAt, updatedAt } = added.item;
+    expect(added.item).toStrictEqual({ ...last, id, createdAt, updatedAt });
+
+    const reread = plansOf(createStore(storage).getSnapshot());
+    expect(reread).toStrictEqual([{ ...worst, items: [...worst.items.slice(0, -1), added.item] }]);
   });
 
   it(`견적 ${INTERIOR_QUOTE_MAX_COUNT}개 통과, ${INTERIOR_QUOTE_MAX_COUNT + 1}개 invalid`, () => {

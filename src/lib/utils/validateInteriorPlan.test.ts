@@ -702,11 +702,18 @@ describe("업체 미정: 키 없음 = 미정, 값이 있으면 1~30자 (ADR-036,
 describe("줄 순서 lineOrder (ADR-036 조건 2, 스펙 AC-0(b))", () => {
   const ID_64 = "a".repeat(64);
   const ID_65 = "a".repeat(65);
+  const LINE_MAX = INTERIOR_LINE_ORDER_MAX_COUNT;
   /** 서로 다른 key n개 */
   const keys = (count: number) => Array.from({ length: count }, (_, i) => `item${i}:q${i}`);
+  /** 64자 id 두 개로 만든 서로 다른 key n개(key 129자, 최악 길이) */
+  const longKeys = (count: number) =>
+    Array.from({ length: count }, (_, i) => {
+      const n = String(i).padStart(4, "0");
+      return `${"a".repeat(60)}${n}:${"b".repeat(60)}${n}`;
+    });
 
-  it("상한 = 항목 100 × 견적 5 = 500", () => {
-    expect(INTERIOR_LINE_ORDER_MAX_COUNT).toBe(500);
+  it("상한 = 항목 200 × 견적 5 = 1000", () => {
+    expect(LINE_MAX).toBe(1000);
   });
 
   it("키 없음·[] → 결과에 lineOrder 키가 없다", () => {
@@ -730,8 +737,14 @@ describe("줄 순서 lineOrder (ADR-036 조건 2, 스펙 AC-0(b))", () => {
     expect(parseInteriorPlan(input)).toStrictEqual(input);
   });
 
-  it("500개 통과, 64자 id 두 개로 만든 key 통과", () => {
-    expect(planFields({ lineOrder: keys(500) })?.lineOrder).toHaveLength(500);
+  it(`${LINE_MAX}개 통과, 64자 id 두 개로 만든 key 통과`, () => {
+    const worst = longKeys(LINE_MAX);
+    expect(worst.every((key) => key.length === 129)).toBe(true);
+    expect(planFields({ lineOrder: worst })?.lineOrder).toStrictEqual(worst);
+    expect(parseLineOrder(worst)).toStrictEqual(worst);
+    expect(parseInteriorPlan({ ...minimalPlan(), lineOrder: worst })?.lineOrder).toStrictEqual(
+      worst,
+    );
     expect(parseLineOrder([`${ID_64}:${ID_64}`, `${ID_64}:`])).toStrictEqual([
       `${ID_64}:${ID_64}`,
       `${ID_64}:`,
@@ -739,7 +752,8 @@ describe("줄 순서 lineOrder (ADR-036 조건 2, 스펙 AC-0(b))", () => {
   });
 
   it.each([
-    ["501개", keys(501)],
+    [`${LINE_MAX + 1}개`, keys(LINE_MAX + 1)],
+    [`${LINE_MAX + 1}개(129자 key)`, longKeys(LINE_MAX + 1)],
     ["중복", ["r1:rq1", "r2:rq2", "r1:rq1"]],
     ['"a"(콜론 없음)', ["a"]],
     ['"a:b:c"', ["a:b:c"]],

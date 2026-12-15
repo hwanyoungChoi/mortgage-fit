@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ApiRequestError } from "@/lib/api/client";
+import { INTERIOR_PLAN_IMPORT_MAX_BYTES } from "@/lib/constants/interiorPlan";
 import { householdOf } from "@/lib/utils/household";
 
 import { useImportInteriorPlan } from "./useImportInteriorPlan";
@@ -19,13 +20,6 @@ import type {
   InteriorPlanImportStore,
 } from "@/lib/types/interiorPlanImport";
 import type { InteriorPlanSnapshot, InteriorPlanStore } from "@/lib/types/interiorPlanStore";
-
-/**
- * `/api/interior-plans/import` 본문 한도(`server/interiorPlans/handleInteriorPlans.ts`의 `IMPORT_MAX_BYTES`, 넘으면 413).
- * 계획 하나(항목 100개)는 한글만이면 최악 ~0.7MB, 짝 없는 서로게이트(`\uXXXX` 6바이트)면 그 2배라 넘을 수 있다.
- * 그래서 보낼 본문을 그대로 재서 넘으면 보내지 않고 그 계획만 이전 실패로 둔다(스펙 "크기 상한 계산").
- */
-const IMPORT_MAX_BODY_BYTES = 1024 * 1024;
 
 const textEncoder = new TextEncoder();
 /** `apiClient`가 보내는 본문과 같은 직렬화(JSON.stringify, UTF-8)의 바이트 수 */
@@ -93,7 +87,11 @@ async function importLocalPlans({
   let tooLargeCount = 0;
   for (const [index, plan] of pending.entries()) {
     // 스냅샷의 계획은 알려진 키만 담은 값이라 이 본문이 그대로 보내진다.
-    if (jsonByteLength({ plan } satisfies ImportInteriorPlanRequest) > IMPORT_MAX_BODY_BYTES) {
+    // 서버 본문 한도와 같은 공용 상수(ADR-042). 계획 하나(항목 200개)는 한글만이면 최악 ~1.64MB라 안이지만, 짝 없는
+    // 서로게이트(`\uXXXX` 6바이트)면 그 2배라 넘을 수 있다. 넘으면 보내지 않고 그 계획만 이전 실패로 둔다.
+    if (
+      jsonByteLength({ plan } satisfies ImportInteriorPlanRequest) > INTERIOR_PLAN_IMPORT_MAX_BYTES
+    ) {
       tooLargeCount += 1;
       continue;
     }
