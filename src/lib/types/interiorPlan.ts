@@ -144,7 +144,7 @@ export type InteriorItemRequest = { item: InteriorItemInput };
 /** 항목 POST(201)·PUT(200) 응답. id·시각은 서버 값 */
 export type InteriorItemResponse = { item: InteriorItem };
 
-/** POST /api/interior-plans/import 요청. 플랜 1개, 플랜·항목의 id·시각을 그대로 옮긴다. 항목 100개까지, id 유일 */
+/** POST /api/interior-plans/import 요청. 플랜 1개, 플랜·항목의 id·시각을 그대로 옮긴다. 항목 `INTERIOR_ITEM_MAX_COUNT`개까지, id 유일 */
 export type ImportInteriorPlanRequest = { plan: InteriorPlanWithItems };
 
 /** POST /api/interior-plans/import → 200. 범위에 같은 id가 이미 있으면 0(다시 보내도 안전) */

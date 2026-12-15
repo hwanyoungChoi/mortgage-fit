@@ -2,6 +2,7 @@
 import { env } from "cloudflare:workers";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import { INTERIOR_ITEM_MAX_COUNT as MAX } from "../../src/lib/constants/interiorPlan";
 import {
   callApi,
   clearTables,
@@ -150,7 +151,7 @@ describe("플랜", () => {
 });
 
 describe("항목", () => {
-  it("POST 201, 플랜 없으면 404, 100개면 400", async () => {
+  it(`POST 201, 플랜 없으면 404, ${MAX}개면 400`, async () => {
     const { body } = await createPlan(alice);
     const path = `/api/interior-plans/${body.plan.id}/items`;
     const created = await callApi(db, "POST", path, {
@@ -168,17 +169,17 @@ describe("항목", () => {
 
     await db
       .prepare(
-        `WITH RECURSIVE n(i) AS (SELECT 2 UNION ALL SELECT i + 1 FROM n WHERE i < 100)
+        `WITH RECURSIVE n(i) AS (SELECT 2 UNION ALL SELECT i + 1 FROM n WHERE i < ?3)
          INSERT INTO interior_plan_items SELECT 'alice', ?1, 'x' || i, '{}', ?2, ?2 FROM n`,
       )
-      .bind(body.plan.id, T1)
+      .bind(body.plan.id, T1, MAX)
       .run();
     const full = await callApi(db, "POST", path, {
       cookie: alice.cookie,
       body: { item: itemFields },
     });
     expect(full.status).toBe(400);
-    expect(await countRows(db, "interior_plan_items")).toBe(100);
+    expect(await countRows(db, "interior_plan_items")).toBe(MAX);
   });
 
   it("PUT·DELETE는 다른 사람·숨긴 플랜에서 404(같은 id라도)", async () => {

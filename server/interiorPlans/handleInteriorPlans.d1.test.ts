@@ -5,6 +5,11 @@ import { env } from "cloudflare:workers";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import {
+  INTERIOR_ITEM_MAX_COUNT as MAX,
+  INTERIOR_PLAN_IMPORT_MAX_BYTES as IMPORT_MAX,
+} from "../../src/lib/constants/interiorPlan";
+import { makeWorstPlan } from "../../src/test/interiorWorstPlanFixture";
+import {
   callApi,
   clearTables,
   countRows,
@@ -67,6 +72,14 @@ function padBodyTo(body: Record<string, unknown>, bytes: number): Record<string,
 
 const json = async <T>(response: Response) => (await response.json()) as T;
 
+const byteLength = (text: string) => new TextEncoder().encode(text).byteLength;
+
+/** JSON 뒤에 공백을 붙여 UTF-8 바이트 수를 정확히 `bytes`로 맞춘 원문(공백은 JSON 값을 바꾸지 않는다) */
+function padJsonTo(body: unknown, bytes: number): string {
+  const text = JSON.stringify(body);
+  return text + " ".repeat(bytes - byteLength(text));
+}
+
 const readPlanData = async (userId: string, id: string) => {
   const row = await db
     .prepare("SELECT data FROM interior_plans WHERE user_id = ? AND id = ?")
@@ -97,6 +110,9 @@ const list = async (user: TestUser) => {
 
 const importPlan = (user: TestUser, body: unknown) =>
   callApi(db, "POST", "/api/interior-plans/import", { cookie: user.cookie, body });
+
+const importRaw = (user: TestUser, rawBody: string) =>
+  callApi(db, "POST", "/api/interior-plans/import", { cookie: user.cookie, rawBody });
 
 const createPlan = (user: TestUser, plan: Record<string, unknown> = planInput()) =>
   callApi(db, "POST", "/api/interior-plans", { cookie: user.cookie, body: { plan } });
@@ -590,20 +606,29 @@ describe("POST /api/interior-plans/{id}/items", () => {
     expect((await list(alice))[0].items).toStrictEqual([item]);
   });
 
-  it("99개면 넣어 100개가 되고, 100개면 400 invalidParams로 넣지 않는다", async () => {
-    await insertManyItems(db, "alice", "p1", 99, "x");
+  it(`${MAX - 1}개면 넣어 ${MAX}개가 되고, ${MAX}개면 400 invalidParams로 넣지 않는다`, async () => {
+    await insertManyItems(db, "alice", "p1", MAX - 1, "x");
     expect((await postItem(alice, "p1", itemInput())).status).toBe(201);
-    expect(await countRows(db, "interior_plan_items")).toBe(100);
+    expect(await countRows(db, "interior_plan_items")).toBe(MAX);
 
     const response = await postItem(alice, "p1", itemInput());
 
     expect(response.status).toBe(400);
-    expect(await response.json()).toMatchObject({ error: "invalidParams" });
-    expect(await countRows(db, "interior_plan_items")).toBe(100);
+    expect(await response.json()).toMatchObject({
+      error: "invalidParams",
+      message: `계획 하나에 항목은 ${MAX}개까지 넣을 수 있습니다`,
+    });
+    expect(await countRows(db, "interior_plan_items")).toBe(MAX);
   });
 
-  it("플랜이 없으면 404(100개 400과 구분), 다른 사람의 플랜도 404이고 넣지 않는다", async () => {
-    await insertManyItems(db, "alice", "p1", 100, "x");
+  it(`이미 ${MAX + 1}개인 플랜(상한을 넘겨 들어온 데이터)도 400이고 넣지 않는다`, async () => {
+    await insertManyItems(db, "alice", "p1", MAX + 1, "x");
+    expect((await postItem(alice, "p1", itemInput())).status).toBe(400);
+    expect(await countRows(db, "interior_plan_items")).toBe(MAX + 1);
+  });
+
+  it(`플랜이 없으면 404(${MAX}개 400과 구분), 다른 사람의 플랜도 404이고 넣지 않는다`, async () => {
+    await insertManyItems(db, "alice", "p1", MAX, "x");
     await insertPlan(db, "bob", "pb");
     for (const [user, planId] of [
       [alice, "nope"],
@@ -614,21 +639,21 @@ describe("POST /api/interior-plans/{id}/items", () => {
       expect(response.status, `${user.id} ${planId}`).toBe(404);
       expect(await response.json()).toMatchObject({ error: "notFound" });
     }
-    expect(await countRows(db, "interior_plan_items")).toBe(100);
+    expect(await countRows(db, "interior_plan_items")).toBe(MAX);
   });
 
   it("숨긴 플랜에는 넣지 못하고(404), 숨긴 같은 id 플랜의 항목 수는 보이는 플랜의 상한에 세지 않는다", async () => {
     const { ha, hb } = await seedHouseholdWithHiddenPlan();
-    await insertManyItems(db, "hb", "p", 99, "more-");
+    await insertManyItems(db, "hb", "p", MAX - 1, "more-");
     const added = await postItem(ha, "p", itemInput());
     expect(added.status).toBe(201);
     const { item } = await json<{ item: InteriorItem }>(added);
     expect(await readItemRow("ha", "p", item.id)).not.toBeNull();
-    expect(await countRows(db, "interior_plan_items WHERE plan_user_id = 'hb'")).toBe(100);
+    expect(await countRows(db, "interior_plan_items WHERE plan_user_id = 'hb'")).toBe(MAX);
 
     await db.prepare("DELETE FROM interior_plans WHERE user_id = 'ha'").run();
     expect((await postItem(hb, "p", itemInput())).status).toBe(404);
-    expect(await countRows(db, "interior_plan_items WHERE plan_user_id = 'hb'")).toBe(100);
+    expect(await countRows(db, "interior_plan_items WHERE plan_user_id = 'hb'")).toBe(MAX);
   });
 
   const fiveQuotes = [1, 2, 3, 4, 5].map((n) => quote(`q${n}`));
@@ -980,10 +1005,10 @@ describe("POST /api/interior-plans/import", () => {
     ["플랜 id 형식 오류", importBody("a.b")],
     ["items 없음", { plan: { id: "p1", ...planInput(), createdAt: T1, updatedAt: T1 } }],
     [
-      "items 101개",
+      `items ${MAX + 1}개`,
       importBody(
         "p1",
-        Array.from({ length: 101 }, (_, i) => storedItem(`i${i}`)),
+        Array.from({ length: MAX + 1 }, (_, i) => storedItem(`i${i}`)),
       ),
     ],
     [
@@ -1014,21 +1039,33 @@ describe("POST /api/interior-plans/import", () => {
     });
   }
 
-  it("items 100개는 넣는다", async () => {
-    const items = Array.from({ length: 100 }, (_, i) => storedItem(`i${i}`));
+  it(`items ${MAX}개는 넣는다`, async () => {
+    const items = Array.from({ length: MAX }, (_, i) => storedItem(`i${i}`));
     expect(await json(await importPlan(alice, importBody("p1", items)))).toStrictEqual({
       imported: 1,
     });
-    expect(await countRows(db, "interior_plan_items")).toBe(100);
+    expect(await countRows(db, "interior_plan_items")).toBe(MAX);
   });
 
-  it("본문 1MB(1,048,576바이트)는 받고, 1바이트 넘으면 413이고 넣지 않는다", async () => {
-    const exact = await importPlan(alice, padBodyTo(importBody("p1"), 1024 * 1024));
+  it(`한글 최악 항목 ${MAX}개 계획(본문 1.5MB 이상)을 넣고 GET이 입력과 같다`, async () => {
+    const plan = makeWorstPlan("p1");
+    expect(byteLength(JSON.stringify({ plan }))).toBeGreaterThanOrEqual(1_500_000);
+
+    expect(await json(await importPlan(alice, { plan }))).toStrictEqual({ imported: 1 });
+    expect(await list(alice)).toStrictEqual([plan]);
+  });
+
+  it(`본문이 한도 ${IMPORT_MAX.toLocaleString()}바이트(한글 + JSON 공백)면 받고, 1바이트 넘으면 413이고 넣지 않는다`, async () => {
+    const exact = await importRaw(alice, padJsonTo({ plan: makeWorstPlan("p1") }, IMPORT_MAX));
     expect(await json(exact)).toStrictEqual({ imported: 1 });
-    const over = await importPlan(alice, padBodyTo(importBody("p2"), 1024 * 1024 + 1));
+    const over = await importRaw(alice, padJsonTo({ plan: makeWorstPlan("p2") }, IMPORT_MAX + 1));
     expect(over.status).toBe(413);
-    expect(await over.json()).toMatchObject({ error: "payloadTooLarge" });
+    expect(await over.json()).toMatchObject({
+      error: "payloadTooLarge",
+      message: "요청 본문은 1800KB 이하여야 합니다",
+    });
     expect(await countRows(db, "interior_plans")).toBe(1);
+    expect(await countRows(db, "interior_plan_items")).toBe(MAX);
   });
 });
 

@@ -6,6 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import AppRoutes from "@/AppRoutes";
+import { INTERIOR_ITEM_MAX_COUNT as MAX } from "@/lib/constants/interiorPlan";
 import { INTERIOR_PLANS_STORAGE_KEY } from "@/lib/utils/interiorPlanStorage";
 import { PRIVACY_MODE_STORAGE_KEY } from "@/lib/utils/privacyModeStorage";
 import { SESSION_HINT_STORAGE_KEY } from "@/lib/utils/sessionHintStorage";
@@ -523,7 +524,7 @@ describe("AC-5 우리 집에는 가리기가 없다 (privacy-mode true)", () => 
   });
 });
 
-describe("AC-2(e) 상한은 항목 수 100개(줄 수가 아님)", () => {
+describe(`AC-2(e) 상한은 항목 수 ${MAX}개(줄 수가 아님)`, () => {
   const bulk = (count: number): InteriorItem[] =>
     Array.from({ length: count }, (_, index) => ({
       id: `bulk${index}`,
@@ -535,8 +536,8 @@ describe("AC-2(e) 상한은 항목 수 100개(줄 수가 아님)", () => {
       updatedAt: simpleTime(1),
     }));
 
-  it("항목 99개(그중 하나가 견적 5개라 줄 103개)면 [줄 추가] 활성", async () => {
-    const items = bulk(99);
+  it(`항목 ${MAX - 1}개(그중 하나가 견적 5개라 줄 ${MAX + 3}개)면 [줄 추가] 활성`, async () => {
+    const items = bulk(MAX - 1);
     items[0] = {
       ...items[0],
       quotes: Array.from({ length: 5 }, (_, index) => ({
@@ -546,16 +547,16 @@ describe("AC-2(e) 상한은 항목 수 100개(줄 수가 아님)", () => {
       })),
     };
     await renderLoggedOut(storageWith([makeSimplePlanP({ items })]));
-    expect(screen.getAllByRole("checkbox", { name: / 확정$/ })).toHaveLength(103);
+    expect(screen.getAllByRole("checkbox", { name: / 확정$/ })).toHaveLength(MAX + 3);
     expect(screen.getByRole("button", { name: "줄 추가" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "도배에 줄 추가" })).toBeEnabled();
   });
 
-  it("항목 100개(줄은 100개)면 [줄 추가]·묶음 끝 버튼 비활성 + 기존 상한 문구", async () => {
-    await renderLoggedOut(storageWith([makeSimplePlanP({ items: bulk(100) })]));
+  it(`항목 ${MAX}개(줄은 ${MAX}개)면 [줄 추가]·묶음 끝 버튼 비활성 + 기존 상한 문구`, async () => {
+    await renderLoggedOut(storageWith([makeSimplePlanP({ items: bulk(MAX) })]));
     expect(screen.getByRole("button", { name: "줄 추가" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "도배에 줄 추가" })).toBeDisabled();
-    expect(screen.getByText("항목은 계획마다 100개까지 적을 수 있습니다")).toBeInTheDocument();
+    expect(screen.getByText("항목은 계획마다 200개까지 적을 수 있습니다")).toBeInTheDocument();
   });
 });
 

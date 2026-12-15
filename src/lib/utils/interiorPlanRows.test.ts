@@ -1,6 +1,7 @@
 // 스펙 interior-simple "데이터 모델 — 줄 ↔ 저장 값 매핑", AC-1(목록·요약·경계)·AC-4(옛 계획 L)·AC-6(옛 P 지출 예정).
 import { describe, expect, it } from "vitest";
 
+import { INTERIOR_ITEM_MAX_COUNT } from "@/lib/constants/interiorPlan";
 import { makePlanP } from "@/test/interiorPlanFixture";
 import {
   makePlanL,
@@ -280,13 +281,13 @@ describe("summarizeInteriorPlan — 총 예산·지출 예정·남은 예산 (AC
     });
   });
 
-  it("항목 100개 모두 999,999,999만원 확정 → 지출 예정 999,999,999,000,000원(정수 오차 없음)", () => {
-    const items = Array.from({ length: 100 }, (_, index) => ({
+  it(`항목 ${INTERIOR_ITEM_MAX_COUNT}개 모두 999,999,999만원 확정 → 지출 예정 1,999,999,998,000,000원(정수 오차 없음)`, () => {
+    const items = Array.from({ length: INTERIOR_ITEM_MAX_COUNT }, (_, index) => ({
       ...line(`m${index}`, "도배", 1, 999_999_999),
       confirmedQuoteId: `m${index}-q`,
     }));
     const { plannedTotalWon } = summarizeInteriorPlan(makeSimplePlanP({ items }));
-    expect(plannedTotalWon).toBe(999_999_999_000_000);
+    expect(plannedTotalWon).toBe(1_999_999_998_000_000);
     expect(Number.isSafeInteger(plannedTotalWon)).toBe(true);
   });
 });

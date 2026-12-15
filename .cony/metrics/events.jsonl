@@ -403,3 +403,4 @@
 {"ts":"2026-12-15T04:48:22.622Z","type":"task","task":1,"from":"todo","to":"progress","owner":"be"}
 {"ts":"2026-12-15T04:48:22.623Z","type":"status","status":"진행 중"}
 {"ts":"2026-12-15T04:48:22.623Z","type":"decision","file":"decisions/042-interior-import-body-limit.md"}
+{"ts":"2026-12-15T04:51:57.779Z","type":"hook","hook":"lint-on-edit","decision":"block","file":"src/test/interiorWorstPlanFixture.ts"}

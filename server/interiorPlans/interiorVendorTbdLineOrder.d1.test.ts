@@ -2,11 +2,12 @@
 // `lineOrder`를 Worker 진입점(실제 마이그레이션 + D1)으로 본다.
 // - 업체 없는 견적은 항목 POST·PUT·계획 POST·`/import` 모두 그대로 저장하고, `vendor: ""`·null은 모든 경로가 400이다.
 // - PATCH `lineOrder`는 `json_patch`로 통째로 바뀌고, null과 `[]`는 같은 키 삭제다. 다른 키 PATCH는 `lineOrder`를 건드리지 않는다.
-// - PATCH 본문 한도는 128KB(항목 쓰기·계획 POST는 16KB 그대로). 계획 POST는 `lineOrder`를 버리고 `/import`는 보존한다.
+// - PATCH 본문 한도는 256KB(ADR-042, 항목 쓰기·계획 POST는 16KB 그대로). 계획 POST는 `lineOrder`를 버리고 `/import`는 보존한다.
 // 저장 키는 응답이 아니라 `SELECT data` 원문으로 본다(키가 null이 아니라 아예 없어야 한다).
 import { env } from "cloudflare:workers";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import { INTERIOR_LINE_ORDER_MAX_COUNT as LINE_MAX } from "../../src/lib/constants/interiorPlan";
 import {
   callApi,
   clearTables,
@@ -153,7 +154,7 @@ const PLAN_INVALID = {
 };
 const LINE_ORDER_INVALID = {
   error: "invalidParams",
-  message: "lineOrder는 줄 key 배열(최대 500개)이거나 null이어야 합니다",
+  message: "lineOrder는 줄 key 배열(최대 1000개)이거나 null이어야 합니다",
 };
 
 let alice: TestUser;
@@ -335,7 +336,7 @@ describe("PATCH lineOrder: 통째로 바뀌고, 다른 키 PATCH는 건드리지
     ["65자 id", [`${"a".repeat(65)}:q1`]],
     ["숫자 원소", ["r1:rq1", 1]],
     ["중복", ["r1:rq1", "r2:rq2", "r1:rq1"]],
-    ["501개", Array.from({ length: 501 }, (_, i) => `r${i}:q`)],
+    [`${LINE_MAX + 1}개`, Array.from({ length: LINE_MAX + 1 }, (_, i) => `r${i}:q`)],
   ] as const) {
     it(`거부 ${label} → 400(문구 고정), 행 무변경`, async () => {
       expect((await patchPlan(alice, "plan-v", { lineOrder: V_ORDER })).status).toBe(200);
@@ -358,12 +359,12 @@ describe("PATCH lineOrder: 통째로 바뀌고, 다른 키 PATCH는 건드리지
   });
 });
 
-describe("본문 크기: PATCH만 128KB, 항목 쓰기·계획 POST는 16KB 그대로 (ADR-036 D2 A)", () => {
+describe("본문 크기: PATCH만 256KB, 항목 쓰기·계획 POST는 16KB 그대로 (ADR-036 D2 A, ADR-042)", () => {
   const ID_A = "a".repeat(60);
   const ID_B = "b".repeat(60);
-  /** 64자 id 두 개로 만든 서로 다른 key 500개(key 129자) */
+  /** 64자 id 두 개로 만든 서로 다른 key `LINE_MAX`개(key 129자) */
   const worstOrder = Array.from(
-    { length: 500 },
+    { length: LINE_MAX },
     (_, i) => `${ID_A}${String(i).padStart(4, "0")}:${ID_B}${String(i).padStart(4, "0")}`,
   );
 
@@ -371,10 +372,10 @@ describe("본문 크기: PATCH만 128KB, 항목 쓰기·계획 POST는 16KB 그�
     expect((await importPlan(alice, planV({ lineOrder: undefined }))).status).toBe(200);
   });
 
-  it("최악 key 500개(16KB 초과) PATCH → 200, GET이 입력과 같다", async () => {
+  it(`최악 key ${LINE_MAX}개(본문 ~132KB) PATCH → 200, GET이 입력과 같다`, async () => {
     expect(worstOrder.every((key) => key.length === 129)).toBe(true);
-    expect(new Set(worstOrder).size).toBe(500);
-    expect(byteLength({ plan: { lineOrder: worstOrder } })).toBeGreaterThan(16 * 1024);
+    expect(new Set(worstOrder).size).toBe(LINE_MAX);
+    expect(byteLength({ plan: { lineOrder: worstOrder } })).toBeGreaterThan(128 * 1024);
 
     const response = await patchPlan(alice, "plan-v", { lineOrder: worstOrder });
     expect(response.status).toBe(200);
@@ -382,9 +383,9 @@ describe("본문 크기: PATCH만 128KB, 항목 쓰기·계획 POST는 16KB 그�
     expect((await readPlanData("alice", "plan-v"))?.lineOrder).toStrictEqual(worstOrder);
   });
 
-  it("본문 정확히 128KB(131,072바이트) → 200, +1바이트 → 413 payloadTooLarge이고 행이 안 바뀐다(이름·예산 함께)", async () => {
+  it("본문 정확히 256KB(262,144바이트) → 200, +1바이트 → 413 payloadTooLarge이고 행이 안 바뀐다(이름·예산 함께)", async () => {
     const body = { plan: { name: "새 이름", budgetWon: 12_000_000, lineOrder: worstOrder } };
-    const exact = await patchBody(alice, "plan-v", padBodyTo(body, 128 * 1024));
+    const exact = await patchBody(alice, "plan-v", padBodyTo(body, 256 * 1024));
     expect(exact.status).toBe(200);
     expect(await readPlanData("alice", "plan-v")).toStrictEqual({
       name: "새 이름",
@@ -397,12 +398,12 @@ describe("본문 크기: PATCH만 128KB, 항목 쓰기·계획 POST는 16KB 그�
     const over = await patchBody(
       alice,
       "plan-v",
-      padBodyTo({ plan: { name: "다른 이름", lineOrder: null } }, 128 * 1024 + 1),
+      padBodyTo({ plan: { name: "다른 이름", lineOrder: null } }, 256 * 1024 + 1),
     );
     expect(over.status).toBe(413);
     expect(await over.json()).toStrictEqual({
       error: "payloadTooLarge",
-      message: "요청 본문은 128KB 이하여야 합니다",
+      message: "요청 본문은 256KB 이하여야 합니다",
     });
     expect(await snapshotPlans(db)).toStrictEqual(before);
   });

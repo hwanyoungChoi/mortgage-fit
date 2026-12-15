@@ -9,7 +9,7 @@ import type { InteriorItemStatus } from "../types/interiorPlan";
 export const WON_PER_MANWON = 10_000;
 /**
  * 원 단위 금액(`amountWon`·`budgetWon`) 상한, 13자리. 옛 만원 상한 999,999,999 × 10,000을 담고,
- * 항목 100개를 더해도 `Number.MAX_SAFE_INTEGER` 안이다(ADR-034 조건 3)
+ * 항목 200개를 더해도 `Number.MAX_SAFE_INTEGER` 안이다(ADR-034 조건 3)
  */
 export const MAX_WON = 9_999_999_999_999;
 /** 원 입력 칸의 하한. 견적은 0원(셀프 시공, ADR-033 개정)부터, 총 예산은 1원부터(ADR-034 조건 3) */
@@ -19,7 +19,7 @@ export const PLAN_BUDGET_MIN_WON = 1;
 /** 계정(가구 범위)·기기마다 플랜 수 상한 */
 export const INTERIOR_PLAN_MAX_COUNT = 3;
 /** 플랜 하나의 항목 수 상한 */
-export const INTERIOR_ITEM_MAX_COUNT = 100;
+export const INTERIOR_ITEM_MAX_COUNT = 200;
 /** 플랜 만들기(POST)에 함께 넣는 항목 수 상한. 추가 비용 줄 상한(30)과 같고 본문 16KB 안에 든다 */
 export const INTERIOR_PLAN_CREATE_MAX_ITEMS = 30;
 /** 항목 하나의 견적 수 상한 */
@@ -28,6 +28,11 @@ export const INTERIOR_QUOTE_MAX_COUNT = 5;
 export const INTERIOR_PAYMENT_MAX_COUNT = 5;
 /** 플랜 `lineOrder`의 key 수 상한 = 플랜 하나의 최대 줄 수(항목마다 견적 수만큼, ADR-036) */
 export const INTERIOR_LINE_ORDER_MAX_COUNT = INTERIOR_ITEM_MAX_COUNT * INTERIOR_QUOTE_MAX_COUNT;
+/**
+ * `/api/interior-plans/import` 본문 한도(1800KB, ADR-042). 서버(넘으면 413)와 클라이언트(넘으면 보내지 않음)가 함께 쓴다.
+ * 항목 200개 한글 최악(실측 1,635,209B)을 담고 D1 문자열 한도 2,000,000B 안이다. 1024의 배수라 413 메시지가 "1800KB"다
+ */
+export const INTERIOR_PLAN_IMPORT_MAX_BYTES = 1800 * 1024;
 /** 플랜 하나의 공간 수 상한(최소 1) */
 export const INTERIOR_SPACE_MAX_COUNT = 30;
 

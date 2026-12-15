@@ -2,6 +2,7 @@
 // 금액 기대값은 모두 만원 × 10,000을 손으로 계산한 값이다.
 import { describe, expect, it } from "vitest";
 
+import { INTERIOR_ITEM_MAX_COUNT } from "@/lib/constants/interiorPlan";
 import { makePlanP, P_SPACES, pTime } from "@/test/interiorPlanFixture";
 import { makePlanQ, qAircon } from "@/test/interiorPlanTableFixture";
 import { makePlanL, makeSimplePlanP } from "@/test/interiorSimpleFixture";
@@ -221,12 +222,14 @@ describe("buildInteriorPlanTable — 최대 금액(정확한 값)", () => {
     expect(row.confirmedWon).toBe(9_999_999_990_000);
   });
 
-  it("항목 100개 모두 확정 999,999,999 → 계 999999999000000, 화면 문자열 999,999,999,000,000", () => {
-    const plan = makePlanP({ items: Array.from({ length: 100 }, (_, index) => maxItem(index)) });
+  it(`항목 ${INTERIOR_ITEM_MAX_COUNT}개 모두 확정 999,999,999 → 계 1999999998000000, 화면 문자열 1,999,999,998,000,000`, () => {
+    const plan = makePlanP({
+      items: Array.from({ length: INTERIOR_ITEM_MAX_COUNT }, (_, index) => maxItem(index)),
+    });
     const table = tableOf(plan);
-    expect(table.confirmedTotal).toBe(999_999_999_000_000);
+    expect(table.confirmedTotal).toBe(1_999_999_998_000_000);
     expect(table.confirmedTotal).toBe(summarizeInteriorPlan(plan).plannedTotalWon);
-    expect(formatThousands(table.confirmedTotal)).toBe("999,999,999,000,000");
+    expect(formatThousands(table.confirmedTotal)).toBe("1,999,999,998,000,000");
     expect(Number.isSafeInteger(table.confirmedTotal)).toBe(true);
   });
 });

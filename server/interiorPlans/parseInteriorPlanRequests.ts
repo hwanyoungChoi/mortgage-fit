@@ -148,7 +148,7 @@ export function parseItemRequest(value: unknown): Parsed<InteriorItemInput> {
 /** import 한 건: 플랜과 항목을 id·시각 그대로 */
 export type PlanImport = { plan: InteriorPlan; items: InteriorItem[] };
 
-/** POST /api/interior-plans/import 본문 `{ plan: InteriorPlan & { items } }`. 항목 0~100개, 항목 id 유일 */
+/** POST /api/interior-plans/import 본문 `{ plan: InteriorPlan & { items } }`. 항목 0~`INTERIOR_ITEM_MAX_COUNT`개, 항목 id 유일 */
 export function parsePlanImportRequest(value: unknown): Parsed<PlanImport> {
   const raw = isRecord(value) ? value.plan : undefined;
   const plan = parseInteriorPlan(raw);

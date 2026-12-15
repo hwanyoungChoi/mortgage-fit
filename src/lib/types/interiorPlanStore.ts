@@ -15,7 +15,7 @@ export type InteriorPlanSnapshot =
 
 /**
  * 로컬 쓰기 실패. corrupt·unavailable: 저장소를 읽지 못함(쓰지 않음) 또는 쓰기 실패(용량 초과 포함),
- * notFound: 그 플랜·항목이 없음(다른 탭에서 삭제), limit: 플랜 3개·항목 100개 상한, invalid: 검증 실패(화면이 먼저 막는다).
+ * notFound: 그 플랜·항목이 없음(다른 탭에서 삭제), limit: 플랜 3개·항목 200개 상한, invalid: 검증 실패(화면이 먼저 막는다).
  */
 export type InteriorPlanWriteFailure = {
   ok: false;
