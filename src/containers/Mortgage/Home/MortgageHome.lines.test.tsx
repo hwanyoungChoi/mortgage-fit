@@ -635,6 +635,25 @@ describe(`AC-2(e) 상한은 항목 수 ${MAX}개(줄 수가 아님) · 상한 �
     expect(screen.getByRole("dialog", { name: "줄 추가" })).toBeInTheDocument();
   });
 
+  it(`(qa, AC-7 로그아웃) 시트를 연 사이 저장소가 ${MAX}개가 되면(다른 탭) 저장은 local limit → 시트 안에 상한 문구, 입력·저장소 그대로`, async () => {
+    const user = userEvent.setup();
+    const storage = storageWith([makeSimplePlanP({ items: bulk(MAX - 1) })]);
+    await renderLoggedOut(storage);
+    await user.click(screen.getByRole("button", { name: "줄 추가" }));
+    const dialog = screen.getByRole("dialog", { name: "줄 추가" });
+    await user.type(within(dialog).getByLabelText("구분"), "방범창");
+    // 다른 탭이 200번째를 넣었다(이 탭 스토어는 알림 없이 저장소만 바뀜)
+    storage.setItem(
+      INTERIOR_PLANS_STORAGE_KEY,
+      toStoredPlans([makeSimplePlanP({ items: bulk(MAX) })]),
+    );
+    const before = storage.getItem(INTERIOR_PLANS_STORAGE_KEY);
+    await user.click(within(dialog).getByRole("button", { name: "저장" }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(ITEM_LIMIT_MESSAGE);
+    expect(within(dialog).getByLabelText("구분")).toHaveValue("방범창");
+    expect(storage.getItem(INTERIOR_PLANS_STORAGE_KEY)).toBe(before);
+  });
+
   it(`화면은 ${MAX - 1}개인데 서버에는 이미 ${MAX}개면(다른 기기) 시트 저장이 400 → 시트 안에 상한 문구, 입력 그대로`, async () => {
     const user = userEvent.setup();
     const { api } = renderLoggedIn([makeSimplePlanP({ items: bulk(MAX - 1) })], P_HASH);

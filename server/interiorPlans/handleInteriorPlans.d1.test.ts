@@ -835,6 +835,26 @@ describe("PUT·DELETE /api/interior-plans/{id}/items/{itemId}", () => {
     expect((await deleteItem(alice, "p1/items/i1")).status).toBe(404);
   });
 
+  it(`(qa, 스펙 interior-item-limit-200 AC-1) 항목 ${MAX}개 플랜도 GET·PUT·DELETE가 되고, 지운 뒤 다시 하나 넣을 수 있다`, async () => {
+    await insertManyItems(db, "alice", "p1", MAX - 2, "k");
+    const p1Items = async () => (await list(alice)).find((plan) => plan.id === "p1")!.items;
+    expect(await p1Items()).toHaveLength(MAX);
+
+    const fields = itemInput({ trade: "방범창" });
+    expect((await putItem(alice, "p1/items/i1", fields)).status).toBe(200);
+    expect((await readItemRow("alice", "p1", "i1"))?.data).toStrictEqual(fields);
+
+    expect((await deleteItem(alice, "p1/items/i2")).status).toBe(204);
+    expect(await p1Items()).toHaveLength(MAX - 1);
+
+    const added = await callApi(db, "POST", "/api/interior-plans/p1/items", {
+      cookie: alice.cookie,
+      body: { item: itemInput() },
+    });
+    expect(added.status).toBe(201);
+    expect(await countRows(db, "interior_plan_items WHERE plan_id = 'p1'")).toBe(MAX);
+  });
+
   it("PUT 검증 400이면 바뀌지 않는다(견적 6개·confirmedQuoteId 없음·dueDate 2026-13-01)", async () => {
     const before = await snapshotPlans(db);
     for (const item of [
