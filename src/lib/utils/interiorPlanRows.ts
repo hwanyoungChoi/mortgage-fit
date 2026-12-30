@@ -200,15 +200,22 @@ export function buildInteriorPlanRows(
   };
 }
 
-/**
- * 묶음의 확정 합계(원) = Σ(확정이고 예산 외가 아니고 금액이 있는 줄의 견적, 완료 줄 포함). 미정 줄은 더하지 않는다.
- * 그래서 묶음 합계를 다 더하면 지출 예정 + 지출 완료다(U6). 그런 줄이 없으면 null이라 목록 묶음 제목 오른쪽에 그리지 않는다
- */
-export function groupConfirmedWonOf(group: InteriorPlanRowGroup): number | null {
-  const amounts = group.rows
-    .filter((row) => row.isConfirmed && !row.isOffBudget && row.quoteWon !== undefined)
-    .map((row) => row.quoteWon ?? 0);
-  return amounts.length === 0 ? null : amounts.reduce((total, won) => total + won, 0);
+/** 묶음별로 예산 반영분과 예산 외 금액을 나눠 합산한다. 완료도 포함하며 금액이 있는 확정 줄이 없으면 null이다. */
+export function groupConfirmedWonOf(
+  group: InteriorPlanRowGroup,
+  scope: "onBudget" | "offBudget" = "onBudget",
+): number | null {
+  let total: number | null = null;
+  for (const row of group.rows) {
+    if (
+      row.isConfirmed &&
+      row.isOffBudget === (scope === "offBudget") &&
+      row.quoteWon !== undefined
+    ) {
+      total = (total ?? 0) + row.quoteWon;
+    }
+  }
+  return total;
 }
 
 /** "금액 미정 n건 제외"(요약·표 머리·계 비고·CSV 공통 문구). 0건이면 "" */

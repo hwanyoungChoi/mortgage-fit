@@ -136,6 +136,9 @@ describe("AC-5 시트 [예산에 반영] → 목록·요약 (AC-4 시트 연결 
 describe("AC-5 예시 E·F·G·총 예산 없음 화면", () => {
   it("E: R5만 예산 외(글자·접근 가능한 이름), R1·R3에는 없다. 요약 예산 외 2,500,000원·남은 예산 4,500,000원", async () => {
     await renderPlan(makeOffBudgetPlanE());
+    const bathroom = within(screen.getByRole("region", { name: "욕실" }));
+    expect(bathroom.getByText("확정 합계").parentElement).toHaveTextContent("3,700,000원");
+    expect(bathroom.getByText("예산 외 2,500,000원")).toBeInTheDocument();
     const r5Button = lineButton(`${R5} 예산 외`);
     expect(within(r5Button).getByText("예산 외")).toBeInTheDocument();
     expect(lineButton(R1)).toBeInTheDocument();
@@ -149,8 +152,25 @@ describe("AC-5 예시 E·F·G·총 예산 없음 화면", () => {
 
   it("F: 미확정 예산 외 R11에도 글자가 있고, 요약 예산 외는 R5 2,500,000원만이다", async () => {
     await renderPlan(makeOffBudgetPlanF());
+    const wallpaper = within(screen.getByRole("region", { name: "도배" }));
+    expect(wallpaper.queryByText(/예산 외 .*원/)).not.toBeInTheDocument();
     expect(within(lineButton(`${R11} 예산 외`)).getByText("예산 외")).toBeInTheDocument();
     expect(within(summary()).getByText("예산 외 2,500,000원")).toBeInTheDocument();
+  });
+
+  it("예산 외 항목만 있는 구분은 완료와 예정 금액을 합쳐 접어도 보여 준다", async () => {
+    const plan = makeOffBudgetPlanE();
+    await renderPlan({
+      ...plan,
+      items: plan.items.map((item) =>
+        item.trade === "욕실"
+          ? { ...item, isOffBudget: true, status: item.id === "r3" ? "planned" : item.status }
+          : item,
+      ),
+    });
+    const bathroom = within(screen.getByRole("region", { name: "욕실" }));
+    await userEvent.setup().click(bathroom.getByRole("button", { name: "욕실 접기/펼치기" }));
+    expect(bathroom.getByText("예산 외 6,200,000원")).toBeVisible();
   });
 
   it("총 예산이 없어도 예산 외 확정 줄이 있으면 요약에 예산 외 2,500,000원", async () => {

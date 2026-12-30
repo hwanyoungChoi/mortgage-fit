@@ -1,3 +1,4 @@
+import { INTERIOR_PLAN_OFF_BUDGET_LABEL } from "@/lib/constants/interiorPlanTable";
 import { formatWon } from "@/lib/utils/amount";
 import { groupConfirmedWonOf } from "@/lib/utils/interiorPlanRows";
 
@@ -23,13 +24,23 @@ function GroupHeader({
   as?: "h3" | "p";
 }) {
   const confirmedWon = groupConfirmedWonOf(group);
+  const offBudgetWon = groupConfirmedWonOf(group, "offBudget");
   return (
     <div className={styles.groupHeader}>
       <Title className={styles.groupTitle}>{title}</Title>
-      {confirmedWon !== null && (
-        <p className={styles.groupTotal}>
-          <span className={styles.screenReaderOnly}>확정 합계</span> {formatWon(confirmedWon)}
-        </p>
+      {(confirmedWon !== null || offBudgetWon !== null) && (
+        <div className={styles.groupTotal}>
+          {confirmedWon !== null && (
+            <p>
+              <span className={styles.screenReaderOnly}>확정 합계</span> {formatWon(confirmedWon)}
+            </p>
+          )}
+          {offBudgetWon !== null && (
+            <p className={styles.offBudgetText}>
+              {INTERIOR_PLAN_OFF_BUDGET_LABEL} {formatWon(offBudgetWon)}
+            </p>
+          )}
+        </div>
       )}
       {toggle}
     </div>
