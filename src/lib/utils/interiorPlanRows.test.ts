@@ -92,6 +92,7 @@ describe("buildInteriorPlanRows — 예시 P (AC-1)", () => {
       doneCount: 0,
       tbdCount: 0,
       offBudgetTotalWon: 0,
+      offBudgetDoneTotalWon: 0,
       offBudgetCount: 0,
     });
   });
@@ -227,6 +228,7 @@ describe("summarizeInteriorPlan — 총 예산·지출 예정·남은 예산 (AC
       doneCount: 0,
       tbdCount: 0,
       offBudgetTotalWon: 0,
+      offBudgetDoneTotalWon: 0,
       offBudgetCount: 0,
       remainingWon: 2_000_000,
     });
@@ -250,6 +252,7 @@ describe("summarizeInteriorPlan — 총 예산·지출 예정·남은 예산 (AC
       doneCount: 0,
       tbdCount: 0,
       offBudgetTotalWon: 0,
+      offBudgetDoneTotalWon: 0,
       offBudgetCount: 0,
       remainingWon: null,
     });
@@ -263,6 +266,7 @@ describe("summarizeInteriorPlan — 총 예산·지출 예정·남은 예산 (AC
       doneCount: 0,
       tbdCount: 0,
       offBudgetTotalWon: 0,
+      offBudgetDoneTotalWon: 0,
       offBudgetCount: 0,
       remainingWon: 10_000_000,
     });
@@ -276,6 +280,7 @@ describe("summarizeInteriorPlan — 총 예산·지출 예정·남은 예산 (AC
       doneCount: 0,
       tbdCount: 0,
       offBudgetTotalWon: 0,
+      offBudgetDoneTotalWon: 0,
       offBudgetCount: 0,
       remainingWon: 26_300_000,
     });

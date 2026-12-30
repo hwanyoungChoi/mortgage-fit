@@ -62,7 +62,8 @@ const detailValue = (label: string) =>
 function expectSummaryE() {
   expect(detailValue("지출 예정")).toBe("1,800,000원");
   expect(detailValue("지출 완료")).toBe("3,700,000원");
-  expect(within(summary()).getByText("예산 외 2,500,000원")).toBeInTheDocument();
+  expect(detailValue("예산 외")).toBe("2,500,000원");
+  expect(detailValue("예산 외 지출 완료")).toBe("2,500,000원");
   expect(headlineValue("남은 예산")).toBe("4,500,000원");
 }
 

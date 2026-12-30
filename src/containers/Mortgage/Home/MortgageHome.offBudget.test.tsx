@@ -119,7 +119,7 @@ describe("AC-5 시트 [예산에 반영] → 목록·요약 (AC-4 시트 연결 
 
     expect(lineButton(`${R5} 예산 외`)).toBeInTheDocument();
     expect(headlineValue("남은 예산")).toBe("4,500,000원");
-    expect(within(summary()).getByText("예산 외 2,500,000원")).toBeInTheDocument();
+    expect(detailValue("예산 외")).toBe("2,500,000원");
 
     dialog = await openLine(user, `${R5} 예산 외`);
     const reopened = within(dialog).getByRole("checkbox", { name: ON_BUDGET });
@@ -147,15 +147,16 @@ describe("AC-5 예시 E·F·G·총 예산 없음 화면", () => {
     expect(screen.queryByRole("button", { name: `${R3} 예산 외 열기` })).not.toBeInTheDocument();
     expect(headlineValue("남은 예산")).toBe("4,500,000원");
     expect(detailValue("지출 완료")).toBe("3,700,000원");
-    expect(within(summary()).getByText("예산 외 2,500,000원")).toBeInTheDocument();
+    expect(detailValue("예산 외")).toBe("2,500,000원");
   });
 
   it("F: 미확정 예산 외 R11에도 글자가 있고, 요약 예산 외는 R5 2,500,000원만이다", async () => {
     await renderPlan(makeOffBudgetPlanF());
+    expect(detailValue("예산 외 지출 완료")).toBe("0원");
     const wallpaper = within(screen.getByRole("region", { name: "도배" }));
     expect(wallpaper.queryByText(/예산 외 .*원/)).not.toBeInTheDocument();
     expect(within(lineButton(`${R11} 예산 외`)).getByText("예산 외")).toBeInTheDocument();
-    expect(within(summary()).getByText("예산 외 2,500,000원")).toBeInTheDocument();
+    expect(detailValue("예산 외")).toBe("2,500,000원");
   });
 
   it("예산 외 항목만 있는 구분은 완료와 예정 금액을 합쳐 접어도 보여 준다", async () => {
@@ -168,6 +169,8 @@ describe("AC-5 예시 E·F·G·총 예산 없음 화면", () => {
           : item,
       ),
     });
+    expect(detailValue("예산 외")).toBe("6,200,000원");
+    expect(detailValue("예산 외 지출 완료")).toBe("2,500,000원");
     const bathroom = within(screen.getByRole("region", { name: "욕실" }));
     await userEvent.setup().click(bathroom.getByRole("button", { name: "욕실 접기/펼치기" }));
     expect(bathroom.getByText("예산 외 6,200,000원")).toBeVisible();
@@ -176,13 +179,18 @@ describe("AC-5 예시 E·F·G·총 예산 없음 화면", () => {
   it("총 예산이 없어도 예산 외 확정 줄이 있으면 요약에 예산 외 2,500,000원", async () => {
     await renderPlan(makeOffBudgetPlanE({ budget: undefined }));
     expect(within(summary()).getByRole("button", { name: "총 예산 입력" })).toBeInTheDocument();
-    expect(within(summary()).getByText("예산 외 2,500,000원")).toBeInTheDocument();
+    expect(detailValue("예산 외")).toBe("2,500,000원");
   });
 
-  it("G: 예산 외 줄만 [완료]면 요약에 지출 완료 행이 없고 남은 예산은 4,500,000원", async () => {
+  it("G: 예산 외 줄만 [완료]면 지출 완료는 0원이고 남은 예산은 4,500,000원", async () => {
     await renderPlan(makeOffBudgetPlanG());
-    expect(detailValue("지출 완료")).toBeUndefined();
+    expect(detailValue("예산 외 지출 완료")).toBe("2,500,000원");
+    expect(detailValue("지출 완료")).toBe("0원");
     expect(headlineValue("남은 예산")).toBe("4,500,000원");
-    expect(within(summary()).getByText("예산 외 2,500,000원")).toBeInTheDocument();
+    expect(detailValue("예산 외")).toBe("2,500,000원");
+    await userEvent.setup().click(screen.getByRole("checkbox", { name: `${R5} 예산 외 완료` }));
+    await waitFor(() => expect(detailValue("예산 외 지출 완료")).toBe("0원"));
+    expect(detailValue("예산 외")).toBe("2,500,000원");
+    expect(headlineValue("남은 예산")).toBe("4,500,000원");
   });
 });

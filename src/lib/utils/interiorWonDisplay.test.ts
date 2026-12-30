@@ -78,6 +78,7 @@ describe("예시 M(ADR-034 조건 8): 요약·표·표 머리·CSV가 같은 숫
       doneCount: 0,
       tbdCount: 1,
       offBudgetTotalWon: 0,
+      offBudgetDoneTotalWon: 0,
       offBudgetCount: 0,
       remainingWon: -469_500,
     });
@@ -107,6 +108,7 @@ describe("예시 M(ADR-034 조건 8): 요약·표·표 머리·CSV가 같은 숫
       doneCount: 0,
       tbdCount: 1,
       offBudgetTotalWon: 0,
+      offBudgetDoneTotalWon: 0,
       offBudgetCount: 0,
       remainingWon: 1_530_500,
     });
@@ -148,6 +150,7 @@ describe("0원과 미정(qa Q1·Q10)", () => {
       doneCount: 0,
       tbdCount: 0,
       offBudgetTotalWon: 0,
+      offBudgetDoneTotalWon: 0,
       offBudgetCount: 0,
       remainingWon: 1,
     });

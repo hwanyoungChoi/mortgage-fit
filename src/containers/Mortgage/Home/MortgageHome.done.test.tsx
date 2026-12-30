@@ -62,10 +62,10 @@ afterEach(() => {
 });
 
 describe("구매 완료 체크", () => {
-  it("완료가 없으면 지출 완료를 그리지 않는다(기존 계획 화면 그대로)", async () => {
+  it("완료가 없으면 지출 완료에 0원을 표시한다", async () => {
     await renderPlanP();
     expect(headlineValue("지출 예정")).toBe("8,000,000원");
-    expect(detailValue("지출 완료")).toBeUndefined();
+    expect(detailValue("지출 완료")).toBe("0원");
   });
 
   it("확정 줄 [완료] → 지출 예정에서 빠지고 지출 완료로, 남은 예산은 그대로. [확정]을 끄면 완료도 풀린다", async () => {
@@ -82,7 +82,7 @@ describe("구매 완료 체크", () => {
     await waitFor(() =>
       expect(screen.getByRole("checkbox", { name: `${R1} 완료` })).not.toBeChecked(),
     );
-    expect(detailValue("지출 완료")).toBeUndefined();
+    expect(detailValue("지출 완료")).toBe("0원");
     expect(storedItem(storage, "r1")?.status).toBe("planned");
   });
 

@@ -141,14 +141,17 @@
 }
 
 /* 금액 미정 안내: 지출 예정 값 바로 아래 */
-.tbdNote,
-.offBudgetNote {
+.tbdNote {
   color: var(--color-text-muted);
   text-align: right;
   font-size: var(--fs-small);
 }
 
-/* 예산 외 안내: 총 예산·지출 완료 아래. 예산 밖 돈이라 막대에는 그리지 않는다 */
-.offBudgetNote {
-  font-variant-numeric: tabular-nums;
+/* 예산 외 합계와 그중 완료한 금액은 예산 막대에 포함되지 않아 별도 영역에 둔다. */
+.offBudgetDetails {
+  display: grid;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border);
 }
