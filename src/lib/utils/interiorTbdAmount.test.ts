@@ -77,6 +77,7 @@ describe("buildInteriorPlanRows — 지출 예정·미정 건수", () => {
       doneCount: 0,
       tbdCount: 2,
       offBudgetTotalWon: 0,
+      offBudgetDoneTotalWon: 0,
       offBudgetCount: 0,
     });
   });
@@ -90,6 +91,7 @@ describe("buildInteriorPlanRows — 지출 예정·미정 건수", () => {
       doneCount: 0,
       tbdCount: 0,
       offBudgetTotalWon: 0,
+      offBudgetDoneTotalWon: 0,
       offBudgetCount: 0,
     });
   });
@@ -101,6 +103,7 @@ describe("buildInteriorPlanRows — 지출 예정·미정 건수", () => {
       doneCount: 0,
       tbdCount: 1,
       offBudgetTotalWon: 0,
+      offBudgetDoneTotalWon: 0,
       offBudgetCount: 0,
     });
   });
@@ -112,6 +115,7 @@ describe("buildInteriorPlanRows — 지출 예정·미정 건수", () => {
       doneCount: 0,
       tbdCount: 0,
       offBudgetTotalWon: 0,
+      offBudgetDoneTotalWon: 0,
       offBudgetCount: 0,
     });
   });
@@ -134,6 +138,7 @@ describe("summarizeInteriorPlan — 남은 예산도 미정 줄을 더하지 않
       doneCount: 0,
       tbdCount: 1,
       offBudgetTotalWon: 0,
+      offBudgetDoneTotalWon: 0,
       offBudgetCount: 0,
       remainingWon,
     });

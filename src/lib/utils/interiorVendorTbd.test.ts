@@ -80,6 +80,7 @@ describe("예시 V — 목록 묶음·요약 (AC-1)", () => {
       doneCount: 0,
       tbdCount: 1,
       offBudgetTotalWon: 0,
+      offBudgetDoneTotalWon: 0,
       offBudgetCount: 0,
       remainingWon: 1_700_000,
     });
@@ -94,6 +95,7 @@ describe("예시 V — 목록 묶음·요약 (AC-1)", () => {
       doneCount: 0,
       tbdCount: 2,
       offBudgetTotalWon: 0,
+      offBudgetDoneTotalWon: 0,
       offBudgetCount: 0,
     });
   });

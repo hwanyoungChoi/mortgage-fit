@@ -44,6 +44,7 @@ describe("AC-3 예시 E: R3 [완료], R5 예산 외 + [완료]", () => {
       doneCount: 2,
       tbdCount: 0,
       offBudgetTotalWon: 2_500_000,
+      offBudgetDoneTotalWon: 2_500_000,
       offBudgetCount: 1,
       remainingWon: 4_500_000,
     });
@@ -53,6 +54,7 @@ describe("AC-3 예시 E: R3 [완료], R5 예산 외 + [완료]", () => {
     expect(summarizeInteriorPlan(planEOnBudget())).toMatchObject({
       doneTotalWon: 6_200_000,
       offBudgetTotalWon: 0,
+      offBudgetDoneTotalWon: 0,
       offBudgetCount: 0,
       remainingWon: 2_000_000,
     });
@@ -92,6 +94,7 @@ describe("AC-3 예시 F: 확정 미정 예산 외 R10, 미확정 예산 외 R11"
       doneCount: 0,
       tbdCount: 1,
       offBudgetTotalWon: 2_500_000,
+      offBudgetDoneTotalWon: 0,
       offBudgetCount: 1,
       remainingWon: 4_500_000,
     });
@@ -120,6 +123,7 @@ describe("예시 G: 예산 외 줄만 [완료]", () => {
       doneTotalWon: 0,
       doneCount: 1,
       offBudgetTotalWon: 2_500_000,
+      offBudgetDoneTotalWon: 2_500_000,
       remainingWon: 4_500_000,
     });
   });

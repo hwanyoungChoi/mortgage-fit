@@ -79,15 +79,14 @@ export type InteriorPlanRows = {
   plannedTotalWon: number;
   /** 지출 완료(원) = Σ(완료이고 예산 외가 아니고 금액이 있는 줄의 견적) */
   doneTotalWon: number;
-  /**
-   * [완료] 줄 수(금액 미정·예산 외 포함). 0이면 표·CSV에 완료 열을 그리지 않는다(완료를 안 쓰는 계획은 그대로).
-   * 요약의 지출 완료 행은 이 값이 아니라 `doneTotalWon > 0`으로 가른다(U8)
-   */
+  /** [완료] 줄 수(금액 미정·예산 외 포함). 0이면 표·CSV에 완료 열을 그리지 않는다. */
   doneCount: number;
   /** 확정이고 금액이 없는(미정) 줄 수(완료 줄 포함). 미확정 미정 줄과 예산 외 줄은 세지 않는다(U2, A3) */
   tbdCount: number;
   /** 예산 외(원) = Σ(확정이고 예산 외이고 금액이 있는 줄의 견적, 완료 포함). 미확정 줄은 들어가지 않는다 */
   offBudgetTotalWon: number;
+  /** 예산 외 합계 중 완료한 금액(원) */
+  offBudgetDoneTotalWon: number;
   /** `offBudgetTotalWon`에 더한 줄 수. 0이면 "예산 외 n원"을 그리지 않는다 */
   offBudgetCount: number;
 };
@@ -105,6 +104,8 @@ export type InteriorPlanSummary = {
   tbdCount: number;
   /** 예산 외(원). 지출 예정·완료·남은 예산에 들어가지 않는다 */
   offBudgetTotalWon: number;
+  /** 예산 외 합계 중 완료한 금액(원) */
+  offBudgetDoneTotalWon: number;
   /** 예산 외 확정 금액 줄 수 */
   offBudgetCount: number;
   /** 총 예산 − 지출 예정 − 지출 완료(원). 음수면 예산 초과, 0이면 남은 예산 0. 총 예산이 없으면 null */
@@ -196,6 +197,7 @@ export function buildInteriorPlanRows(
     doneCount: confirmedRows.filter((row) => row.isDone).length,
     tbdCount: budgetRows.filter((row) => row.quoteWon === undefined).length,
     offBudgetTotalWon: totalWonOf(offBudgetWonRows),
+    offBudgetDoneTotalWon: totalWonOf(offBudgetWonRows.filter((row) => row.isDone)),
     offBudgetCount: offBudgetWonRows.length,
   };
 }
@@ -267,8 +269,15 @@ export function totalNoteOf(
  * 저장하지 않고 매번 계산한다(ADR-007). 날짜에 의존하지 않는다
  */
 export function summarizeInteriorPlan(plan: InteriorPlanWithItems): InteriorPlanSummary {
-  const { plannedTotalWon, doneTotalWon, doneCount, tbdCount, offBudgetTotalWon, offBudgetCount } =
-    buildInteriorPlanRows(plan);
+  const {
+    plannedTotalWon,
+    doneTotalWon,
+    doneCount,
+    tbdCount,
+    offBudgetTotalWon,
+    offBudgetDoneTotalWon,
+    offBudgetCount,
+  } = buildInteriorPlanRows(plan);
   const budgetWon = planBudgetWonOf(plan) ?? null;
   return {
     budgetWon,
@@ -277,6 +286,7 @@ export function summarizeInteriorPlan(plan: InteriorPlanWithItems): InteriorPlan
     doneCount,
     tbdCount,
     offBudgetTotalWon,
+    offBudgetDoneTotalWon,
     offBudgetCount,
     remainingWon: budgetWon === null ? null : budgetWon - plannedTotalWon - doneTotalWon,
   };

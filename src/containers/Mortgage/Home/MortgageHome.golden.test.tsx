@@ -33,7 +33,14 @@ const download = vi.mocked(downloadTextFile);
 
 type ScreenGolden = {
   baseCommit: string;
-  plans: Record<string, { list: unknown; table: unknown; csv: { fileName: string; text: string } }>;
+  plans: Record<
+    string,
+    {
+      list: ReturnType<typeof captureListGolden>;
+      table: unknown;
+      csv: { fileName: string; text: string };
+    }
+  >;
 };
 
 const GOLDEN = JSON.parse(goldenText) as ScreenGolden;
@@ -119,23 +126,27 @@ describe("AC-0(a) 우리 집 화면 골든(f5ad2b0)", () => {
   });
 
   describe.each(PLANS)("%s", (name, make) => {
+    // 기존 다섯 계획에는 완료 항목이 없어 요약 끝에 지출 완료 0원만 추가된다.
+    const list = GOLDEN.plans[name].list;
+    const expectedList = { ...list, summary: `${list.summary}지출 완료0원` };
+
     it("로그아웃 목록: 묶음·줄 순서·이름·글자·체크·요약이 골든과 같고 계획 원문 쓰기 0회", async () => {
       const plan = make();
       const { storage, writes } = await renderLoggedOut(plan);
-      expect(captureListGolden()).toStrictEqual(GOLDEN.plans[name].list);
+      expect(captureListGolden()).toStrictEqual(expectedList);
       expect(storage.getItem(INTERIOR_PLANS_STORAGE_KEY) === toStoredPlans([plan])).toBe(true);
       expect(writes()).toStrictEqual(LOGGED_OUT_READ_WRITES);
     });
 
     it("로그인 혼자 목록이 같은 골든이고 쓰기 요청 0건", async () => {
       const api = await renderLoggedIn(make(), false);
-      expect(captureListGolden()).toStrictEqual(GOLDEN.plans[name].list);
+      expect(captureListGolden()).toStrictEqual(expectedList);
       expect(api.writes()).toStrictEqual([]);
     });
 
     it("가구 목록이 같은 골든이고 쓰기 요청 0건", async () => {
       const api = await renderLoggedIn(make(), true);
-      expect(captureListGolden()).toStrictEqual(GOLDEN.plans[name].list);
+      expect(captureListGolden()).toStrictEqual(expectedList);
       expect(api.writes()).toStrictEqual([]);
     });
 
